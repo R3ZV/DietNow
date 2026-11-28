@@ -9,3 +9,5 @@
 .intake button { padding: .75rem 1.25rem; background: var(--accent); color: white; border: 0; border-radius: 6px; font: inherit; cursor: pointer; }
 .intake button:disabled { opacity: .6; cursor: wait; }
 .intake :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+.intake-differential { margin: 1rem 0; font-size: 1.05rem; }
+.intake-warning { color: var(--warning, #a15c00); }
