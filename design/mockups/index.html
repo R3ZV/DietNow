@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DietNow — mobile mockups v4</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<h1 class="gallery-head">DietNow · mobile mockups v4 · dark theme</h1>
+<p class="gallery-note">390 × 800 phone frames · static HTML/CSS · open in any browser</p>
+
+<!-- ============ 1. LOGIN ============ -->
+<h2 class="section-title">1 · Log in <small>Not logged in → email + password. Register / Log in toggle sits above the form.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen grow">
+        <div class="login-hero">
+          <div class="login-logo">🥗</div>
+          <h1>DietNow</h1>
+          <p>Intelligent nutrition &amp; weight tracking</p>
+        </div>
+        <div class="segmented">
+          <button>Register</button>
+          <button class="active">Log in</button>
+        </div>
+        <div class="form">
+          <label>Email <input type="email" placeholder="you@example.com"></label>
+          <label>Password <input type="password" placeholder="••••••••"></label>
+          <button class="btn-primary block">Log in</button>
+        </div>
+        <div class="login-spacer"></div>
+      </div>
+    </div>
+    <figcaption>Log in (default)</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen grow">
+        <div class="login-hero">
+          <div class="login-logo">🥗</div>
+          <h1>DietNow</h1>
+          <p>Intelligent nutrition &amp; weight tracking</p>
+        </div>
+        <div class="segmented">
+          <button class="active">Register</button>
+          <button>Log in</button>
+        </div>
+        <div class="form">
+          <label>Email <input type="email" placeholder="you@example.com"></label>
+          <label>Choose a password <input type="password" placeholder="at least 8 characters"></label>
+          <button class="btn-primary block">Create account</button>
+        </div>
+        <div class="login-spacer"></div>
+      </div>
+    </div>
+    <figcaption>Register tab</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 2. ONBOARDING ============ -->
+<h2 class="section-title">2 · First-time onboarding <small>One question per screen, progress bar on top, big tap targets.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i></i><i></i><i></i><i></i><i></i></div>
+        <p class="onb-q">What is your gender?</p>
+        <p class="onb-hint">Used to calculate your basal metabolic rate (BMR).</p>
+        <div class="choice-list">
+          <div class="choice selected"><div class="choice-top">Female <span class="dot"></span></div></div>
+          <div class="choice"><div class="choice-top">Male <span class="dot"></span></div></div>
+        </div>
+        <div class="onb-footer">
+          <button class="btn-primary" style="width:100%">Continue</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 1 / 6 — gender</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i class="done"></i><i></i><i></i><i></i><i></i></div>
+        <p class="onb-q">When were you born?</p>
+        <p class="onb-hint">We calculate your age from your birthday.</p>
+        <div class="stat-hero">
+          <span class="date-display">June 14, 2003</span>
+          <p class="onb-hint" style="margin:0.75rem 0 0">Tap the date to pick it.</p>
+        </div>
+        <div class="onb-footer">
+          <button class="link-btn">Back</button>
+          <button class="btn-primary">Continue</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 2 / 6 — birthday</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i><i></i></div>
+        <p class="onb-q">How tall are you?</p>
+        <p class="onb-hint">Scroll the wheel to select your height.</p>
+        <div class="wheel">
+          <div class="val">176</div>
+          <div class="val">177</div>
+          <div class="val">178</div>
+          <div class="val">179</div>
+          <div class="val center">180</div>
+          <div class="val">181</div>
+          <div class="val">182</div>
+          <div class="val">183</div>
+          <div class="unit">cm</div>
+        </div>
+        <div class="onb-footer">
+          <button class="link-btn">Back</button>
+          <button class="btn-primary">Continue</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 3 / 6 — height</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i><i></i></div>
+        <p class="onb-q">Current and target weight</p>
+        <p class="onb-hint">Your goal is set from the difference.</p>
+        <div class="onb-field">
+          <label>Current weight</label>
+          <div class="big-input">
+            <input type="text" inputmode="decimal" value="72.5">
+            <small>kg</small>
+          </div>
+        </div>
+        <div class="onb-field">
+          <label>Target weight</label>
+          <div class="big-input">
+            <input type="text" inputmode="decimal" value="75">
+            <small>kg</small>
+          </div>
+        </div>
+        <div class="deduce-card">
+          <small>Deduced goal</small>
+          <b>Bulk</b>
+          <p>75 kg is above your current 72.5 kg — a lean gain of about +0.25 kg/week.</p>
+        </div>
+        <div class="onb-footer">
+          <button class="link-btn">Back</button>
+          <button class="btn-primary">Continue</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 4 / 6 — current &amp; target → deduced goal</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i></i></div>
+        <p class="onb-q">How active are you?</p>
+        <p class="onb-hint">Outside of workouts — your daily life.</p>
+        <div class="choice-list">
+          <div class="choice">
+            <div class="choice-top">Sedentary <span class="dot"></span></div>
+            <small>Desk job, little movement</small>
+          </div>
+          <div class="choice selected">
+            <div class="choice-top">Moderately active <span class="dot"></span></div>
+            <small>Some walking daily</small>
+          </div>
+          <div class="choice">
+            <div class="choice-top">Very active <span class="dot"></span></div>
+            <small>Physical job or daily training</small>
+          </div>
+        </div>
+        <div class="onb-footer">
+          <button class="link-btn">Back</button>
+          <button class="btn-primary">Continue</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 5 / 6 — activity</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="onb-progress"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i></div>
+        <p class="onb-q">Diet preference</p>
+        <p class="onb-hint">Sets your default macro split.</p>
+        <div class="choice-list">
+          <div class="choice selected">
+            <div class="choice-top">High-protein <span class="dot"></span></div>
+            <small>35% protein · 40% carbs · 25% fat</small>
+          </div>
+          <div class="choice">
+            <div class="choice-top">Balanced <span class="dot"></span></div>
+            <small>25% protein · 45% carbs · 30% fat</small>
+          </div>
+          <div class="choice">
+            <div class="choice-top">Vegetarian <span class="dot"></span></div>
+            <small>Protein from dairy, eggs, legumes</small>
+          </div>
+          <div class="choice">
+            <div class="choice-top">Low-carb <span class="dot"></span></div>
+            <small>30% protein · 20% carbs · 50% fat</small>
+          </div>
+        </div>
+        <div class="onb-footer">
+          <button class="link-btn">Back</button>
+          <button class="btn-primary">Create my plan</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Step 6 / 6 — diet preference</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 3. TODAY (WHOOP-style) ============ -->
+<h2 class="section-title">3 · Today <small>WHOOP layout: day arrows, big calories headline, protein / fat / carbs dials, meals — then health metrics, foods added, weight and the weekly calories trend on the same scroll. Works for today and past days. Bottom bar: Stats · Coach · + · Favorites · Settings — the Stats tab lands on Today, where all trends live.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <button aria-label="Previous day">‹</button>
+          <h1>Today</h1>
+          <button disabled aria-label="Next day">›</button>
+        </div>
+        <div class="cal-hero">
+          <div class="cal-big">1,540<span> / 2,450</span></div>
+          <div class="cal-label">calories</div>
+          <div class="cal-sub">910 remaining</div>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <div class="ring" style="--pct:55"><i>55%</i></div>
+            <h3>Protein</h3><p>96 / 175 g</p>
+          </div>
+          <div class="tile fat">
+            <div class="ring" style="--pct:60"><i>60%</i></div>
+            <h3>Fat</h3><p>42 / 70 g</p>
+          </div>
+          <div class="tile carbs">
+            <div class="ring" style="--pct:52"><i>52%</i></div>
+            <h3>Carbs</h3><p>130 / 250 g</p>
+          </div>
+        </div>
+        <div class="meals">
+          <h2>Today's meals</h2>
+          <div class="meal-row">
+            <div class="what"><b>Breakfast</b><span>Oats, berries &amp; whey</span></div>
+            <div class="meal-side"><span class="score-badge good">85</span><span class="kcal">412</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Lunch</b><span>Chicken rice bowl</span></div>
+            <div class="meal-side"><span class="score-badge good">78</span><span class="kcal">640</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Snack</b><span>Greek yogurt</span></div>
+            <div class="meal-side"><span class="score-badge good">72</span><span class="kcal">148</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Dinner</b><span>Salmon &amp; potatoes</span></div>
+            <div class="meal-side"><span class="score-badge good">88</span><span class="kcal">340</span></div>
+          </div>
+        </div>
+
+        <div class="section-head"><h2>Health span metrics</h2><span class="edit-link">Edit dashboard</span></div>
+        <div class="metric-card">
+          <div class="top"><b>Fiber</b><span>18 / 30 g</span></div>
+          <div class="metric-bar"><i style="width:60%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Omega-3</b><span>1.1 / 1.6 g</span></div>
+          <div class="metric-bar"><i style="width:69%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Vitamin D</b><span>320 / 600 IU</span></div>
+          <div class="metric-bar"><i class="warn" style="width:53%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Magnesium</b><span>210 / 400 mg</span></div>
+          <div class="metric-bar"><i class="warn" style="width:53%"></i></div>
+        </div>
+        <p style="color:var(--muted);font-size:0.8rem;margin:0.75rem 0 0">Tap a metric for food suggestions that improve it.</p>
+
+        <div class="section-head"><h2>Foods added</h2><span class="edit-link">Today</span></div>
+        <div class="stat-cards" style="margin:0 0 0.25rem">
+          <div class="card"><b>8</b><span>foods</span></div>
+          <div class="card"><b>4</b><span>meals</span></div>
+          <div class="card"><b>79</b><span>avg score</span></div>
+        </div>
+
+        <div class="section-head"><h2>Weight</h2><span class="edit-link">Last 30 days</span></div>
+        <div class="weight-hero" style="padding:0.25rem 0 0.75rem">
+          <b>73.4</b><span> kg</span>
+          <small>logged today · trending up 0.2 kg/week</small>
+        </div>
+        <div class="weight-chart">
+          <div class="range"><span>Oct 12</span><span>Last 30 days</span><span>Nov 11</span></div>
+          <svg viewBox="0 0 320 128" width="100%" height="128">
+            <g stroke="#26332b" stroke-width="1">
+              <line x1="30" y1="115" x2="315" y2="115"/>
+              <line x1="30" y1="82" x2="315" y2="82"/>
+              <line x1="30" y1="49" x2="315" y2="49"/>
+              <line x1="30" y1="16" x2="315" y2="16"/>
+            </g>
+            <g font-size="9" fill="#8fa398">
+              <text x="26" y="118" text-anchor="end">72</text>
+              <text x="26" y="85" text-anchor="end">73</text>
+              <text x="26" y="52" text-anchor="end">74</text>
+              <text x="26" y="19" text-anchor="end">75</text>
+            </g>
+            <line x1="30" y1="98.5" x2="315" y2="98.5" stroke="#6b7a70" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="313" y="94" text-anchor="end" font-size="9" fill="#8fa398">baseline 72.5 kg</text>
+            <polyline points="40,98.5 80,92 120,95 160,85 200,82 240,89 280,76 315,69"
+              fill="none" stroke="#3ecf6e" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="315" cy="69" r="5" fill="#3ecf6e"/>
+          </svg>
+        </div>
+        <button class="btn-primary block">Log today's weight</button>
+
+        <div class="section-head"><h2>Calories this week</h2><span class="edit-link">7 days</span></div>
+        <div class="weight-chart" style="padding:0.75rem 1rem 0.5rem">
+          <svg viewBox="0 0 320 100" width="100%" height="100">
+            <line x1="24" y1="18" x2="316" y2="18" stroke="#6b7a70" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="316" y="13" font-size="8" fill="#8fa398" text-anchor="end">goal 2,450</text>
+            <rect x="34" y="27" width="26" height="55" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="76" y="30" width="26" height="52" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="118" y="23" width="26" height="59" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="160" y="32" width="26" height="50" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="202" y="28" width="26" height="54" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="244" y="20" width="26" height="62" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="286" y="42" width="26" height="40" rx="4" fill="#3ecf6e"/>
+            <g font-size="8" fill="#8fa398" text-anchor="middle">
+              <text x="47" y="95">M</text><text x="89" y="95">T</text><text x="131" y="95">W</text>
+              <text x="173" y="95">T</text><text x="215" y="95">F</text><text x="257" y="95">S</text><text x="299" y="95">S</text>
+            </g>
+          </svg>
+        </div>
+        <div class="stat-cards" style="margin:0.75rem 0 1rem">
+          <div class="card"><b>28</b><span>foods this week</span></div>
+          <div class="card"><b>4</b><span>per day avg</span></div>
+          <div class="card"><b>76</b><span>avg score</span></div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <a class="tab active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5"/></svg>
+          Stats
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          Coach
+        </a>
+        <a class="tab-add" aria-label="Add food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 7.5 5c1.8 0 3.4 1 4.5 2.5C13.1 6 14.7 5 16.5 5A4.5 4.5 0 0 1 21 9.5c0 4-4 7.5-9 11.5z"/></svg>
+          Favorites
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+    </div>
+    <figcaption>Today — meals, health metrics, foods &amp; weight below the fold</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <button aria-label="Previous day">‹</button>
+          <h1>Yesterday</h1>
+          <button aria-label="Next day">›</button>
+        </div>
+        <div class="cal-hero">
+          <div class="cal-big">2,510<span> / 2,450</span></div>
+          <div class="cal-label">calories</div>
+          <div class="cal-sub" style="background:rgba(229,72,77,0.16);color:var(--danger)">60 over</div>
+        </div>
+        <div class="tiles">
+          <div class="tile">
+            <div class="ring" style="--pct:100"><i>100%</i></div>
+            <h3>Protein</h3><p>176 / 175 g</p>
+          </div>
+          <div class="tile fat">
+            <div class="ring" style="--pct:94"><i>94%</i></div>
+            <h3>Fat</h3><p>66 / 70 g</p>
+          </div>
+          <div class="tile carbs">
+            <div class="ring" style="--pct:108;color:var(--danger)"><i>108%</i></div>
+            <h3>Carbs</h3><p>270 / 250 g</p>
+          </div>
+        </div>
+        <div class="meals">
+          <h2>Yesterday's meals</h2>
+          <div class="meal-row">
+            <div class="what"><b>Breakfast</b><span>Eggs, toast &amp; avocado</span></div>
+            <div class="meal-side"><span class="score-badge good">82</span><span class="kcal">520</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Lunch</b><span>Beef pasta</span></div>
+            <div class="meal-side"><span class="score-badge mid">45</span><span class="kcal">890</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Dinner</b><span>Salmon &amp; potatoes</span></div>
+            <div class="meal-side"><span class="score-badge good">88</span><span class="kcal">780</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Snack</b><span>Protein bar</span></div>
+            <div class="meal-side"><span class="score-badge mid">50</span><span class="kcal">320</span></div>
+          </div>
+        </div>
+
+        <div class="section-head"><h2>Health span metrics</h2><span class="edit-link">Edit dashboard</span></div>
+        <div class="metric-card">
+          <div class="top"><b>Fiber</b><span>24 / 30 g</span></div>
+          <div class="metric-bar"><i style="width:80%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Omega-3</b><span>1.3 / 1.6 g</span></div>
+          <div class="metric-bar"><i style="width:81%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Vitamin D</b><span>410 / 600 IU</span></div>
+          <div class="metric-bar"><i style="width:68%"></i></div>
+        </div>
+        <div class="metric-card">
+          <div class="top"><b>Magnesium</b><span>260 / 400 mg</span></div>
+          <div class="metric-bar"><i style="width:65%"></i></div>
+        </div>
+        <p style="color:var(--muted);font-size:0.8rem;margin:0.75rem 0 0">Tap a metric for food suggestions that improve it.</p>
+
+        <div class="section-head"><h2>Foods added</h2><span class="edit-link">Yesterday</span></div>
+        <div class="stat-cards" style="margin:0 0 0.25rem">
+          <div class="card"><b>8</b><span>foods</span></div>
+          <div class="card"><b>4</b><span>meals</span></div>
+          <div class="card"><b>70</b><span>avg score</span></div>
+        </div>
+
+        <div class="section-head"><h2>Weight</h2><span class="edit-link">Last 30 days</span></div>
+        <div class="weight-hero" style="padding:0.25rem 0 0.75rem">
+          <b>73.2</b><span> kg</span>
+          <small>logged on this day</small>
+        </div>
+        <div class="weight-chart">
+          <div class="range"><span>Oct 12</span><span>Last 30 days</span><span>Nov 11</span></div>
+          <svg viewBox="0 0 320 128" width="100%" height="128">
+            <g stroke="#26332b" stroke-width="1">
+              <line x1="30" y1="115" x2="315" y2="115"/>
+              <line x1="30" y1="82" x2="315" y2="82"/>
+              <line x1="30" y1="49" x2="315" y2="49"/>
+              <line x1="30" y1="16" x2="315" y2="16"/>
+            </g>
+            <g font-size="9" fill="#8fa398">
+              <text x="26" y="118" text-anchor="end">72</text>
+              <text x="26" y="85" text-anchor="end">73</text>
+              <text x="26" y="52" text-anchor="end">74</text>
+              <text x="26" y="19" text-anchor="end">75</text>
+            </g>
+            <line x1="30" y1="98.5" x2="315" y2="98.5" stroke="#6b7a70" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="313" y="94" text-anchor="end" font-size="9" fill="#8fa398">baseline 72.5 kg</text>
+            <polyline points="40,98.5 80,92 120,95 160,85 200,82 240,89 280,76 315,69"
+              fill="none" stroke="#3ecf6e" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="280" cy="76" r="5" fill="#3ecf6e"/>
+          </svg>
+        </div>
+
+        <div class="section-head"><h2>Calories this week</h2><span class="edit-link">7 days</span></div>
+        <div class="weight-chart" style="padding:0.75rem 1rem 0.5rem">
+          <svg viewBox="0 0 320 100" width="100%" height="100">
+            <line x1="24" y1="18" x2="316" y2="18" stroke="#6b7a70" stroke-width="1" stroke-dasharray="4 3"/>
+            <text x="316" y="13" font-size="8" fill="#8fa398" text-anchor="end">goal 2,450</text>
+            <rect x="34" y="27" width="26" height="55" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="76" y="30" width="26" height="52" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="118" y="23" width="26" height="59" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="160" y="32" width="26" height="50" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="202" y="28" width="26" height="54" rx="4" fill="#3ecf6e" opacity="0.4"/>
+            <rect x="244" y="20" width="26" height="62" rx="4" fill="#3ecf6e"/>
+            <rect x="286" y="42" width="26" height="40" rx="4" fill="#3ecf6e" opacity="0.3"/>
+            <g font-size="8" fill="#8fa398" text-anchor="middle">
+              <text x="47" y="95">M</text><text x="89" y="95">T</text><text x="131" y="95">W</text>
+              <text x="173" y="95">T</text><text x="215" y="95">F</text><text x="257" y="95">S</text><text x="299" y="95">S</text>
+            </g>
+          </svg>
+        </div>
+        <div class="stat-cards" style="margin:0.75rem 0 1rem">
+          <div class="card"><b>28</b><span>foods this week</span></div>
+          <div class="card"><b>4</b><span>per day avg</span></div>
+          <div class="card"><b>76</b><span>avg score</span></div>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <a class="tab active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5"/></svg>
+          Stats
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          Coach
+        </a>
+        <a class="tab-add" aria-label="Add food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 7.5 5c1.8 0 3.4 1 4.5 2.5C13.1 6 14.7 5 16.5 5A4.5 4.5 0 0 1 21 9.5c0 4-4 7.5-9 11.5z"/></svg>
+          Favorites
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+    </div>
+    <figcaption>Past day (arrows active, over-budget state)</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone" style="position:relative">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <button aria-label="Previous day">‹</button>
+          <h1>Today</h1>
+          <button disabled aria-label="Next day">›</button>
+        </div>
+        <div class="cal-hero" style="padding:1rem 0 1.25rem">
+          <div class="cal-big">1,540<span> / 2,450</span></div>
+          <div class="cal-label">calories</div>
+          <div class="cal-sub">910 remaining</div>
+        </div>
+        <div class="meals">
+          <h2>Today's meals</h2>
+          <div class="meal-row">
+            <div class="what"><b>Breakfast</b><span>Oats, berries &amp; whey</span></div>
+            <div class="meal-side"><span class="score-badge good">85</span><span class="kcal">412</span></div>
+          </div>
+          <div class="meal-row selected">
+            <div class="what"><b>Lunch</b><span>Chicken rice bowl</span></div>
+            <div class="meal-side"><span class="score-badge good">78</span><span class="kcal">640</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Snack</b><span>Greek yogurt</span></div>
+            <div class="meal-side"><span class="score-badge good">72</span><span class="kcal">148</span></div>
+          </div>
+          <div class="meal-row">
+            <div class="what"><b>Dinner</b><span>Salmon &amp; potatoes</span></div>
+            <div class="meal-side"><span class="score-badge good">88</span><span class="kcal">340</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-scrim"></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <div class="meal-head">
+          <h2>Lunch <span style="color:var(--muted);font-weight:400;font-size:0.9rem">· Today</span></h2>
+          <div class="kcal-big"><b>640</b> <span>kcal</span></div>
+        </div>
+        <div class="macro-pills" style="margin:0 0 1rem">
+          <div><b>56 g</b><span>protein</span></div>
+          <div><b>20 g</b><span>fat</span></div>
+          <div><b>91 g</b><span>carbs</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken breast, grilled</b><small>150 g</small></div>
+          <div class="meal-side"><span class="score-badge good">88</span><span class="kcal">248</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>White rice, cooked</b><small>270 g</small></div>
+          <div class="meal-side"><span class="score-badge mid">55</span><span class="kcal">270</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>Extra virgin olive oil</b><small>10 g</small><br><span class="tag">🌿 healthy fats</span></div>
+          <div class="meal-side"><span class="score-badge good">92</span><span class="kcal">88</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>Broccoli, steamed</b><small>100 g</small><br><span class="tag">🌿 fiber · vitamins</span></div>
+          <div class="meal-side"><span class="score-badge good">84</span><span class="kcal">34</span></div>
+        </div>
+        <p style="color:var(--muted);font-size:0.8rem;margin:0.9rem 0 0">Tap a food for its breakdown · swipe to remove it.</p>
+        <div class="onb-footer" style="padding:1rem 0 0">
+          <button class="fav-btn" aria-label="Save meal to favorites">♡</button>
+          <button class="btn-ghost" style="flex:1">Edit portions</button>
+          <button class="btn-primary" style="flex:1">Add food</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Meal detail — tap a meal on Today</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone" style="position:relative">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <button aria-label="Previous day">‹</button>
+          <h1>Today</h1>
+          <button disabled aria-label="Next day">›</button>
+        </div>
+        <div class="section-head" style="margin-top:0.5rem"><h2>Weight</h2><span class="edit-link">Last 30 days</span></div>
+        <div class="weight-hero" style="padding:0.25rem 0 0.75rem">
+          <b>73.4</b><span> kg</span>
+          <small>logged today · trending up 0.2 kg/week</small>
+        </div>
+        <div class="weight-chart">
+          <div class="range"><span>Oct 12</span><span>Last 30 days</span><span>Nov 11</span></div>
+          <svg viewBox="0 0 320 128" width="100%" height="128">
+            <g stroke="#26332b" stroke-width="1">
+              <line x1="30" y1="115" x2="315" y2="115"/>
+              <line x1="30" y1="82" x2="315" y2="82"/>
+              <line x1="30" y1="49" x2="315" y2="49"/>
+              <line x1="30" y1="16" x2="315" y2="16"/>
+            </g>
+            <g font-size="9" fill="#8fa398">
+              <text x="26" y="118" text-anchor="end">72</text>
+              <text x="26" y="85" text-anchor="end">73</text>
+              <text x="26" y="52" text-anchor="end">74</text>
+              <text x="26" y="19" text-anchor="end">75</text>
+            </g>
+            <line x1="30" y1="98.5" x2="315" y2="98.5" stroke="#6b7a70" stroke-width="1.5" stroke-dasharray="5 4"/>
+            <text x="313" y="94" text-anchor="end" font-size="9" fill="#8fa398">baseline 72.5 kg</text>
+            <polyline points="40,98.5 80,92 120,95 160,85 200,82 240,89 280,76 315,69"
+              fill="none" stroke="#3ecf6e" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="315" cy="69" r="5" fill="#3ecf6e"/>
+          </svg>
+        </div>
+      </div>
+      <div class="sheet-scrim"></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <h2>Log today's weight</h2>
+        <div class="stat-grid">
+          <div class="stat-field"><label>Weight</label><b>73.4</b><span>kg</span></div>
+          <div class="stat-field"><label>Date</label><b>Nov 11</b></div>
+        </div>
+        <div class="onb-footer" style="padding:1rem 0 0">
+          <button class="btn-ghost" style="flex:1">Cancel</button>
+          <button class="btn-primary" style="flex:1">Save</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Log-weight sheet — from Today's weight section</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Customize dashboard</h1><button aria-label="Close">✕</button></div>
+        <p class="onb-hint" style="margin:0.25rem 0 0.5rem">Choose what you track on your Today screen.</p>
+
+        <div class="cust-group">
+          <h2>On your dashboard</h2>
+          <div class="cust-row">
+            <div><b>Calories</b><small>Always shown</small></div>
+            <span class="lock">locked</span>
+          </div>
+          <div class="cust-row">
+            <div><b>Protein · Fat · Carbs</b><small>Always shown</small></div>
+            <span class="lock">locked</span>
+          </div>
+          <div class="cust-row">
+            <div><b>Fiber</b><small>Gut health, satiety</small></div>
+            <span class="switch"></span>
+          </div>
+          <div class="cust-row">
+            <div><b>Omega-3</b><small>EPA + DHA</small></div>
+            <span class="switch"></span>
+          </div>
+          <div class="cust-row">
+            <div><b>Vitamin D</b><small>Bone &amp; immune health</small></div>
+            <span class="switch"></span>
+          </div>
+          <div class="cust-row">
+            <div><b>Magnesium</b><small>Most adults run low</small></div>
+            <span class="switch off"></span>
+          </div>
+        </div>
+
+        <div class="cust-group">
+          <h2>Suggested for you</h2>
+          <div class="cust-row">
+            <div><b>Potassium</b><small>Low in your diet this week</small></div>
+            <span class="add-btn">+</span>
+          </div>
+          <div class="cust-row">
+            <div><b>Sodium</b><small>High in your diet this week</small></div>
+            <span class="add-btn">+</span>
+          </div>
+          <div class="cust-row">
+            <div><b>Hydration</b><small>Log water from the dashboard</small></div>
+            <span class="add-btn">+</span>
+          </div>
+        </div>
+
+        <div class="onb-footer" style="padding:1.5rem 0 1.5rem">
+          <button class="btn-primary" style="width:100%">Done</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Customize dashboard (WHOOP-style)</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 4. ADD FOOD ============ -->
+<h2 class="section-title">4 · Add food <small>USDA search with filters and curated 0–100 longevity scores. One food → portion form; several foods → meal review with the good &amp; bad of the whole meal.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Close">✕</button></div>
+        <div class="search-box">
+          <input type="search" placeholder="Search foods…" value="chicken breast">
+          <button class="filter-btn has-filters" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+          </button>
+          <button class="filter-btn" aria-label="Scan barcode">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16"/></svg>
+          </button>
+        </div>
+        <div class="recent-chips">
+          <span>Oats</span><span>Whey</span><span>Greek yogurt</span><span>Rice</span>
+        </div>
+        <div class="food-row selected">
+          <div><b>Chicken breast, grilled</b><small>165 kcal · P 31 g · F 3.6 g · C 0 g / 100 g</small></div>
+          <div class="meal-side"><span class="score-badge good">88</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken breast, raw</b><small>120 kcal · P 22.5 g per 100 g</small></div>
+          <div class="meal-side"><span class="score-badge good">85</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken thighs</b><small>209 kcal · P 26 g per 100 g</small></div>
+          <div class="meal-side"><span class="score-badge mid">52</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken soup</b><small>36 kcal · P 2.7 g per 100 g</small></div>
+          <div class="meal-side"><span class="score-badge mid">40</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+      </div>
+    </div>
+    <figcaption>Food search (USDA, with longevity scores)</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone" style="position:relative">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Close">✕</button></div>
+        <div class="search-box">
+          <input type="search" placeholder="Search foods…" value="chicken breast">
+          <button class="filter-btn has-filters" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+          </button>
+          <button class="filter-btn" aria-label="Scan barcode">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16"/></svg>
+          </button>
+        </div>
+        <div class="food-row selected">
+          <div><b>Chicken breast, grilled</b><small>165 kcal · P 31 g · F 3.6 g · C 0 g / 100 g</small></div>
+          <div class="meal-side"><span class="score-badge good">88</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken breast, raw</b><small>120 kcal · P 22.5 g per 100 g</small></div>
+          <div class="meal-side"><span class="score-badge good">85</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+      </div>
+      <div class="sheet-scrim"></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <h2>Filters</h2>
+        <div class="filter-group">
+          <h3>Sort by</h3>
+          <div class="segmented" style="margin-bottom:0">
+            <button class="active">Relevance</button>
+            <button>Protein</button>
+            <button>Calories</button>
+          </div>
+        </div>
+        <div class="filter-group">
+          <h3>Diet tags</h3>
+          <div class="chip-row">
+            <span class="chip selected">High protein</span>
+            <span class="chip">Vegetarian</span>
+            <span class="chip">Low fat</span>
+            <span class="chip">Low carb</span>
+          </div>
+        </div>
+        <div class="filter-group">
+          <h3>Max kcal per 100 g</h3>
+          <div class="chip-row">
+            <span class="chip">Any</span>
+            <span class="chip selected">&lt; 100</span>
+            <span class="chip">&lt; 200</span>
+            <span class="chip">&lt; 400</span>
+          </div>
+        </div>
+        <div class="onb-footer" style="padding:1.5rem 0 0">
+          <button class="btn-ghost" style="flex:1">Reset</button>
+          <button class="btn-primary" style="flex:1">Apply</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Filters sheet</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Close">✕</button></div>
+        <div class="search-box">
+          <input type="search" placeholder="Search foods…" value="olive oil">
+          <button class="filter-btn" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+          </button>
+          <button class="filter-btn" aria-label="Scan barcode">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16"/></svg>
+          </button>
+        </div>
+        <div class="food-row selected">
+          <div>
+            <b>Extra virgin olive oil</b>
+            <small>884 kcal · F 100 g per 100 g</small>
+            <br><span class="tag">🌿 healthy fats · polyphenols</span>
+          </div>
+          <div class="meal-side"><span class="score-badge good">92</span><button class="fav-btn saved" aria-label="Save to favorites">♥</button></div>
+        </div>
+        <div class="food-row">
+          <div>
+            <b>Olives, oil-packed</b>
+            <small>115 kcal · F 10.7 g per 100 g</small>
+            <br><span class="tag">🌿 polyphenols</span>
+          </div>
+          <div class="meal-side"><span class="score-badge good">74</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div>
+            <b>Butter</b>
+            <small>717 kcal · F 81 g per 100 g</small>
+            <br><span class="tag warn">high saturated fat</span>
+          </div>
+          <div class="meal-side"><span class="score-badge bad">35</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <div class="food-row">
+          <div>
+            <b>Potato chips, fried</b>
+            <small>536 kcal · F 34 g per 100 g</small>
+            <br><span class="tag warn">fried · ultra-processed</span>
+          </div>
+          <div class="meal-side"><span class="score-badge bad">12</span><button class="fav-btn" aria-label="Save to favorites">♡</button></div>
+        </div>
+        <p style="color:var(--muted);font-size:0.8rem;margin:1rem 0 0">Longevity score 0–100, from our curated food list. Tap a score for the breakdown.</p>
+      </div>
+    </div>
+    <figcaption>Search with longevity scores</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone" style="position:relative">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Close">✕</button></div>
+        <div class="search-box">
+          <input type="search" placeholder="Search foods…" value="olive oil">
+          <button class="filter-btn" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+          </button>
+          <button class="filter-btn" aria-label="Scan barcode">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16"/></svg>
+          </button>
+        </div>
+        <div class="food-row selected">
+          <div>
+            <b>Extra virgin olive oil</b>
+            <small>884 kcal · F 100 g per 100 g</small>
+            <br><span class="tag">🌿 healthy fats · polyphenols</span>
+          </div>
+          <div class="meal-side"><span class="score-badge good">92</span><button class="fav-btn saved" aria-label="Save to favorites">♥</button></div>
+        </div>
+      </div>
+      <div class="modal-scrim"></div>
+      <div class="modal">
+        <div class="meal-head">
+          <h2>Extra virgin olive oil</h2>
+          <button class="link-btn" aria-label="Close" style="padding:0.25rem 0.5rem;font-size:1.1rem">✕</button>
+        </div>
+        <div class="modal-score"><b>92</b><span>longevity score</span></div>
+        <div class="why-row"><span>Healthy fat profile — 73% monounsaturated (oleic acid)</span><span class="pts good">+48</span></div>
+        <div class="why-row"><span>Polyphenols (oleocanthal) — anti-inflammatory</span><span class="pts good">+26</span></div>
+        <div class="why-row"><span>Vitamin E &amp; K — antioxidant protection</span><span class="pts good">+18</span></div>
+        <p class="science-note">Oleocanthal, a key polyphenol in EVOO, has ibuprofen-like anti-inflammatory action — one reason Mediterranean diets track with lower cardiovascular risk.</p>
+        <div class="compare-row"><span>vs. Potato chips, fried</span><span class="score-badge bad">12</span></div>
+        <div class="onb-footer" style="padding:1rem 0 0">
+          <button class="fav-btn" aria-label="Save to favorites">♡</button>
+          <button class="btn-primary" style="flex:1">Add to today</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Insight modal — why the score</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Back">‹</button></div>
+        <p class="onb-q" style="font-size:1.2rem">Chicken breast, grilled</p>
+        <div class="macro-pills">
+          <div><b>31 g</b><span>protein</span></div>
+          <div><b>3.6 g</b><span>fat</span></div>
+          <div><b>0 g</b><span>carbs</span></div>
+        </div>
+        <p class="onb-hint" style="margin-top:0">per 100 g</p>
+        <div class="stat-grid">
+          <div class="stat-field"><label>Portion</label><b>150</b><span>g</span></div>
+          <div class="stat-field"><label>Calories</label><b>248</b><span>kcal</span></div>
+        </div>
+        <div class="segmented" style="margin:1.25rem 0">
+          <button>Breakfast</button>
+          <button class="active">Lunch</button>
+          <button>Dinner</button>
+          <button>Snack</button>
+        </div>
+        <div class="onb-footer"><button class="fav-btn" aria-label="Save to favorites" style="align-self:center">♡</button><button class="btn-primary" style="flex:1">Add to today</button></div>
+      </div>
+    </div>
+    <figcaption>Portion form</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Add food</h1><button aria-label="Close">✕</button></div>
+        <div class="search-box">
+          <input type="search" placeholder="Search foods…" value="chicken rice bowl">
+          <button class="filter-btn" aria-label="Filters">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+          </button>
+          <button class="filter-btn" aria-label="Scan barcode">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16"/></svg>
+          </button>
+        </div>
+        <p class="onb-hint" style="margin:-0.25rem 0 0.75rem">Tap several foods to add them as one meal.</p>
+        <div class="food-row picked">
+          <div><b>Chicken breast, grilled</b><small>165 kcal · P 31 g per 100 g</small></div>
+          <span class="check">✓</span>
+        </div>
+        <div class="food-row picked">
+          <div><b>White rice, cooked</b><small>130 kcal · C 28 g per 100 g</small></div>
+          <span class="check">✓</span>
+        </div>
+        <div class="food-row picked">
+          <div><b>Extra virgin olive oil</b><small>884 kcal · F 100 g per 100 g</small><br><span class="tag">🌿 healthy fats</span></div>
+          <span class="check">✓</span>
+        </div>
+        <div class="food-row picked">
+          <div><b>Broccoli, steamed</b><small>35 kcal · C 7 g per 100 g</small></div>
+          <span class="check">✓</span>
+        </div>
+        <div class="food-row">
+          <div><b>Soy sauce</b><small>53 kcal per 100 g · high sodium</small></div>
+          <span class="check"></span>
+        </div>
+        <div class="select-bar">
+          <div>
+            <b>4 foods · 640 kcal</b>
+            <small>projected meal score</small>
+          </div>
+          <span class="score-badge good">78</span>
+        </div>
+        <div class="onb-footer" style="padding:0.75rem 0 1.5rem">
+          <button class="btn-primary" style="width:100%">Review meal</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Multi-select — building one meal from several foods</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Your meal</h1><button aria-label="Back">‹</button></div>
+        <div class="review-hero">
+          <div class="hero-line">
+            <b>640</b>
+            <span class="kcal-label">kcal</span>
+            <span class="score-badge good">78</span>
+            <span class="kcal-label">meal score</span>
+          </div>
+          <div class="macro-pills" style="margin:0.75rem 0 0; width:220px">
+            <div><b>56 g</b><span>protein</span></div>
+            <div><b>20 g</b><span>fat</span></div>
+            <div><b>91 g</b><span>carbs</span></div>
+          </div>
+        </div>
+        <div class="food-row">
+          <div><b>Chicken breast, grilled</b><small>150 g · tap to edit portion</small></div>
+          <div class="meal-side"><span class="score-badge good">88</span><span class="kcal">248</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>White rice, cooked</b><small>270 g</small></div>
+          <div class="meal-side"><span class="score-badge mid">55</span><span class="kcal">270</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>Extra virgin olive oil</b><small>10 g</small></div>
+          <div class="meal-side"><span class="score-badge good">92</span><span class="kcal">88</span></div>
+        </div>
+        <div class="food-row">
+          <div><b>Broccoli, steamed</b><small>100 g</small></div>
+          <div class="meal-side"><span class="score-badge good">84</span><span class="kcal">34</span></div>
+        </div>
+        <div class="verdict-group">
+          <h3>What's good for you</h3>
+          <div class="verdict good">
+            <span class="icon">🌿</span>
+            <div><b>Extra virgin olive oil</b><small>Healthy fats + anti-inflammatory polyphenols</small></div>
+            <span class="pts">+26</span>
+          </div>
+          <div class="verdict good">
+            <span class="icon">🌿</span>
+            <div><b>Broccoli</b><small>Fiber, vitamin C &amp; K — good for your fiber metric</small></div>
+            <span class="pts">+18</span>
+          </div>
+          <div class="verdict good">
+            <span class="icon">🌿</span>
+            <div><b>Chicken breast</b><small>Lean protein for muscle synthesis</small></div>
+            <span class="pts">+16</span>
+          </div>
+        </div>
+        <div class="verdict-group">
+          <h3>Watch out</h3>
+          <div class="verdict bad">
+            <span class="icon">⚠</span>
+            <div><b>White rice</b><small>Refined carbs, little fiber — swap for brown rice to lift the score</small></div>
+            <span class="pts">−12</span>
+          </div>
+        </div>
+        <div class="onb-footer" style="padding:0.75rem 0 1.5rem">
+          <button class="btn-ghost" style="flex:1">♡ Save meal</button>
+          <button class="btn-primary" style="flex:1">Add to Lunch</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Meal review — the good &amp; bad of the whole meal</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Scan barcode</h1><button aria-label="Back">✕</button></div>
+        <div class="viewfinder">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <div class="scanline"></div>
+          <div class="scan-hint">Point your camera at the barcode</div>
+        </div>
+        <p style="color:var(--muted);font-size:0.85rem;text-align:center;margin:0.5rem 0 0">Scanned products come from Open Food Facts — same scores, same add flow.</p>
+      </div>
+    </div>
+    <figcaption>Barcode scanner (scan button in Add food)</figcaption>
+  </figure>
+
+  <figure>
+    <div class="phone" style="position:relative">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1 style="font-size:1.3rem">Scan barcode</h1><button aria-label="Back">✕</button></div>
+        <div class="viewfinder dimmed">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+          <div class="scan-hint">Barcode found</div>
+        </div>
+      </div>
+      <div class="sheet-scrim"></div>
+      <div class="sheet">
+        <div class="grabber"></div>
+        <div class="meal-head">
+          <h2>Product found</h2>
+          <button class="link-btn" aria-label="Close" style="padding:0.25rem 0.5rem;font-size:1.1rem">✕</button>
+        </div>
+        <div class="food-row" style="margin-bottom:0.9rem">
+          <div>
+            <b>Protein bar — chocolate crunch</b>
+            <small>per bar (60 g) · 215 kcal · P 20 g · C 16 g</small>
+            <br><span class="tag warn">⚠ processed · added sugars</span>
+          </div>
+          <div class="kcal"><span class="score-badge mid">50</span></div>
+        </div>
+        <div class="stat-grid">
+          <div class="stat-field"><label>Bars</label><b>1</b></div>
+          <div class="stat-field"><label>Calories</label><b>215</b><span>kcal</span></div>
+        </div>
+        <div class="onb-footer" style="padding:1rem 0 0">
+          <button class="btn-ghost" style="width:48px;height:48px;flex:none;border-radius:999px;display:grid;place-items:center;font-size:1.4rem;line-height:1;padding:0;transform:translateY(-2px)" aria-label="Save to favorites">♡</button>
+          <button class="btn-ghost" style="flex:1">Scan again</button>
+          <button class="btn-primary" style="flex:1">Add to today</button>
+        </div>
+      </div>
+    </div>
+    <figcaption>Scanned product → add sheet</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 5. SETTINGS ============ -->
+<h2 class="section-title">5 · Settings <small>Everything from onboarding is editable here; changing values recalculates the plan.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav"><h1>Settings</h1><button aria-label="Back" style="visibility:hidden">‹</button></div>
+        <p style="text-align:center;margin:0 0 0.5rem;font-weight:700">dimitris@example.com</p>
+
+        <div class="settings-group">
+          <h2>Profile</h2>
+          <div class="set-row"><b>Gender</b><span>Male</span></div>
+          <div class="set-row"><b>Birthday</b><span>June 14, 2003</span></div>
+          <div class="set-row"><b>Height</b><span>180 cm</span></div>
+          <div class="set-row"><b>Weight</b><span>73.4 kg</span></div>
+          <div class="set-row"><b>Activity level</b><span>Moderately active</span></div>
+        </div>
+
+        <div class="settings-group">
+          <h2>Goal &amp; plan</h2>
+          <div class="set-row"><b>Goal</b><span>Bulk</span></div>
+          <div class="set-row"><b>Target weight</b><span>75 kg</span></div>
+          <div class="set-row"><b>Weekly rate</b><span>+0.25 kg</span></div>
+          <div class="set-row"><b>Diet preference</b><span>High-protein</span></div>
+          <div class="set-row"><b>Daily budget</b><span>2,450 kcal</span></div>
+        </div>
+
+        <p style="text-align:center;color:var(--accent);font-size:0.85rem;font-weight:600;margin:1rem 0 0">Changing profile values recalculates your plan.</p>
+        <button class="btn-danger">Log out</button>
+      </div>
+      <nav class="tabbar">
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5"/></svg>
+          Stats
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          Coach
+        </a>
+        <a class="tab-add" aria-label="Add food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 7.5 5c1.8 0 3.4 1 4.5 2.5C13.1 6 14.7 5 16.5 5A4.5 4.5 0 0 1 21 9.5c0 4-4 7.5-9 11.5z"/></svg>
+          Favorites
+        </a>
+        <a class="tab active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+    </div>
+    <figcaption>Settings</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 6. AI COACH ============ -->
+<h2 class="section-title">6 · AI Coach <small>Chat assistant (US-14–US-18): recipes that fit your remaining calories and macros, with the same longevity scores as everywhere else.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <h1>Coach</h1>
+          <span style="color:var(--muted);font-size:0.85rem">AI nutrition assistant</span>
+        </div>
+        <div class="chat">
+          <div class="msg user">What can I cook tonight with chicken and rice that's actually good for me?</div>
+          <div class="msg ai">
+            You have <b>910 kcal</b> and <b>79 g protein</b> left today. This fits both:
+            <div class="recipe-card">
+              <div class="recipe-head">
+                <b>Herb chicken &amp; broccoli rice bowl</b>
+                <span class="score-badge good">82</span>
+              </div>
+              <small>640 kcal · P 56 g · F 20 g · C 91 g · 4 steps, 25 min</small>
+              <div>
+                <span class="tag">🌿 omega-3 from EVOO</span>
+                <span class="tag">🌿 fiber from broccoli</span>
+              </div>
+              <div class="recipe-actions">
+                <button class="btn-primary" style="flex:1">Add to today</button>
+                <button class="btn-ghost" style="flex:1">♡ Save</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="recent-chips" style="margin-top:1rem">
+          <span>🥬 Recipe from my fridge</span>
+          <span>🍳 High-protein breakfast</span>
+          <span>📊 What am I missing?</span>
+        </div>
+        <div class="chat-input">
+          <input type="text" placeholder="Ask anything…">
+          <button class="btn-primary" style="border-radius:999px;padding:0.7rem 1rem">↑</button>
+        </div>
+      </div>
+      <nav class="tabbar">
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5"/></svg>
+          Stats
+        </a>
+        <a class="tab active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          Coach
+        </a>
+        <a class="tab-add" aria-label="Add food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 7.5 5c1.8 0 3.4 1 4.5 2.5C13.1 6 14.7 5 16.5 5A4.5 4.5 0 0 1 21 9.5c0 4-4 7.5-9 11.5z"/></svg>
+          Favorites
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+    </div>
+    <figcaption>AI Coach chat with recipe card</figcaption>
+  </figure>
+</div>
+
+<!-- ============ 7. FAVORITES ============ -->
+<h2 class="section-title">7 · Favorites <small>Saved meals and foods (US-18), saved from any food surface. Tap + to log one straight into today.</small></h2>
+<div class="row">
+  <figure>
+    <div class="phone">
+      <div class="statusbar"><span>9:41</span><span>📶 🔋</span></div>
+      <div class="screen">
+        <div class="day-nav">
+          <h1>Favorites</h1>
+          <span style="color:var(--muted);font-size:0.85rem">saved by you</span>
+        </div>
+
+        <div class="settings-group">
+          <h2>Meals</h2>
+          <div class="food-row">
+            <div><b>Herb chicken &amp; broccoli rice bowl<span class="fav-type">Meal</span></b><small>640 kcal · P 56 g · F 20 g · C 91 g · saved from Coach</small></div>
+            <div class="meal-side"><span class="score-badge good">78</span><span class="add-btn">+</span></div>
+          </div>
+          <div class="food-row">
+            <div><b>Breakfast oats &amp; whey<span class="fav-type">Meal</span></b><small>412 kcal · saved from Today</small></div>
+            <div class="meal-side"><span class="score-badge good">85</span><span class="add-btn">+</span></div>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <h2>Foods</h2>
+          <div class="food-row">
+            <div><b>Extra virgin olive oil</b><small>884 kcal per 100 g</small></div>
+            <div class="meal-side"><span class="score-badge good">92</span><span class="add-btn">+</span></div>
+          </div>
+          <div class="food-row">
+            <div><b>Greek yogurt</b><small>148 kcal per serving</small></div>
+            <div class="meal-side"><span class="score-badge good">72</span><span class="add-btn">+</span></div>
+          </div>
+        </div>
+
+        <p style="color:var(--muted);font-size:0.8rem;margin:1.25rem 0 0">Tap + to log a favorite into the meal you pick · long-press to remove it from Favorites.</p>
+      </div>
+      <nav class="tabbar">
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 20h18M6 20V9M10 20V9M14 20V9M18 20V9M4 9l8-5 8 5"/></svg>
+          Stats
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4z"/></svg>
+          Coach
+        </a>
+        <a class="tab-add" aria-label="Add food">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+        </a>
+        <a class="tab active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 7.5 5c1.8 0 3.4 1 4.5 2.5C13.1 6 14.7 5 16.5 5A4.5 4.5 0 0 1 21 9.5c0 4-4 7.5-9 11.5z"/></svg>
+          Favorites
+        </a>
+        <a class="tab">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+    </div>
+    <figcaption>Favorites tab</figcaption>
+  </figure>
+</div>
+
+</body>
+</html>
