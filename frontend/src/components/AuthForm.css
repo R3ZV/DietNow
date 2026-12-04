@@ -1,0 +1,77 @@
+/* Mobile browsers may expose the document canvas while panning to a focused field. */
+:root:has(.auth-screen) {
+  color-scheme: dark;
+  --bg: #0e1512;
+  background: var(--bg);
+}
+
+.auth-screen {
+  --surface: #161f19;
+  --text: #e9f1eb;
+  --muted: #8fa398;
+  --accent: #3ecf6e;
+  --border: #26332b;
+  --danger: #ff8084;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 1rem;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.auth-content { max-width: 22.5rem; margin-inline: auto; }
+.auth-hero { padding: 3.5rem 0 2rem; text-align: center; }
+@media (max-height: 36rem) {
+  .auth-hero { padding: 1rem 0; }
+}
+.auth-hero span { font-size: 3rem; }
+.auth-hero h1 { margin: 0.5rem 0 0.25rem; color: var(--accent); }
+.auth-hero p { margin: 0; color: var(--muted); }
+
+.auth-switch {
+  display: flex;
+  padding: 4px;
+  margin-bottom: 1.25rem;
+  border-radius: 12px;
+  background: #223026;
+}
+.auth-switch a {
+  flex: 1;
+  padding: 0.65rem 0;
+  border-radius: 9px;
+  text-align: center;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 600;
+}
+.auth-switch a[aria-current='page'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+}
+
+.auth-fields, .auth-fields label { display: grid; gap: 0.9rem; }
+.auth-fields label { gap: 0.3rem; font-size: 0.85rem; font-weight: 600; }
+.auth-fields input {
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: inherit;
+  font-size: 1rem;
+}
+.auth-fields input::placeholder { color: var(--muted); opacity: 1; }
+.auth-fields button {
+  padding: 0.85rem 1rem;
+  background: var(--accent);
+  color: #0a1c10;
+  border: none;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.auth-fields button:disabled { opacity: 0.6; cursor: default; }
+.auth-screen :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

@@ -1,5 +1,5 @@
 import { AuthProvider } from './auth/AuthProvider';
-import type { RouteObject } from 'react-router-dom';
+import { Outlet, type RouteObject } from 'react-router-dom';
 import { Layout } from './components/Layout';
 import { ProfilePage } from './pages/ProfilePage';
 import { HomePage } from './pages/HomePage';
@@ -21,34 +21,34 @@ export const routerFutureFlags = {
 export const providerFutureFlags = { v7_startTransition: true } as const;
 
 /**
- * Application routes. Every page renders inside the shared <Layout>.
+ * Auth screens share the session provider but omit the application chrome.
  * Feature tasks replace the placeholder pages with real implementations.
  */
 export const routes: RouteObject[] = [
   {
     path: '/',
-    element: <AuthProvider><Layout /></AuthProvider>,
+    element: <AuthProvider><Outlet /></AuthProvider>,
     children: [
-      { index: true, element: <HomePage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'login', element: <LoginPage /> },
-      { path: 'tracker', element: <TrackerPage /> },
       {
-        path: 'chat',
-        element: (
-          <PlaceholderPage
-            title="AI Nutritionist"
-            description="Chat about food, get recipes from what's in your fridge, and save favorites."
-          />
-        ),
+        element: <Layout />,
+        children: [
+          { index: true, element: <HomePage /> },
+          { path: 'tracker', element: <TrackerPage /> },
+          {
+            path: 'chat',
+            element: (
+              <PlaceholderPage
+                title="AI Nutritionist"
+                description="Chat about food, get recipes from what's in your fridge, and save favorites."
+              />
+            ),
+          },
+          { path: 'profile', element: <ProfilePage /> },
+          { path: '*', element: <NotFoundPage /> },
+        ],
       },
-      {
-        path: 'profile',
-        element: (
-          <ProfilePage />
-        ),
-      },
-      { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];

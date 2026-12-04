@@ -8,7 +8,6 @@ const MIN_PASSWORD_LENGTH = 8;
 export function RegisterPage() {
   return (
     <AuthForm
-      title="Create account"
       submitLabel="Create account"
       passwordAutoComplete="new-password"
       validate={checkPasswordLength}

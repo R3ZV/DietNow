@@ -46,7 +46,7 @@ it.each(['/login', '/register'])('updates navigation after submitting %s despite
     : Promise.resolve(response(session))));
   app(path);
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test@dietnow.app' } });
-  fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Password123!' } });
+  fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'Password123!' } });
   fireEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' }));
   expect(await screen.findByRole('heading', { name: 'Tracker' })).toBeInTheDocument();
   await act(async () => { resolveSession(response({}, 401)); });

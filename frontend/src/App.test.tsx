@@ -30,10 +30,8 @@ describe('app routing and layout', () => {
     ['/tracker', /daily tracker/i],
     ['/chat', /ai nutritionist/i],
     ['/profile', /profile/i],
-    ['/register', /create account/i],
-    ['/login', /log in/i],
   ])('routes %s to its page', async (path, heading) => {
-    mockFetch(401, {});
+    mockFetch(404, { error: { code: 'not_found' } });
     if (path === '/profile') mockFetch(404, { error: { code: 'profile_not_found' } });
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
@@ -41,9 +39,22 @@ describe('app routing and layout', () => {
     if (path === '/profile') await waitFor(() => expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument());
   });
 
+  it.each([
+    ['/login', 'Log in', 'Register', '/register'],
+    ['/register', 'Register', 'Log in', '/login'],
+  ])('shows the standalone auth screen at %s', async (path, active, other, destination) => {
+    mockFetch(401, {});
+    renderAt(path);
+    expect(await screen.findByRole('heading', { name: 'DietNow' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
+    const modes = within(screen.getByRole('navigation', { name: 'Account access' }));
+    expect(modes.getByRole('link', { name: active })).toHaveAttribute('aria-current', 'page');
+    expect(modes.getByRole('link', { name: other })).toHaveAttribute('href', destination);
+  });
+
   it('links to the login and registration pages from the header (US-19)', async () => {
     mockFetch(401, {});
-    renderAt('/tracker');
+    renderAt('/chat');
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
 
     expect(await nav.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');

@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import './AuthForm.css';
+import { Navigate, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../auth/context';
 import type { AuthResponse, Credentials } from '../api/auth';
 import { errorMessage } from '../api/client';
 
 interface AuthFormProps {
-  title: string;
   submitLabel: string;
   /** Tells password managers whether to suggest a new password or fill the saved one. */
   passwordAutoComplete: 'new-password' | 'current-password';
@@ -19,7 +19,7 @@ interface AuthFormProps {
  * Email + password form shared by the login and registration pages (US-19).
  * On success it opens the daily tracker; on failure it shows why.
  */
-export function AuthForm({ title, submitLabel, passwordAutoComplete, validate, submit }: AuthFormProps) {
+export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }: AuthFormProps) {
   const navigate = useNavigate();
   const { session, setSession } = useAuth();
   const [email, setEmail] = useState('');
@@ -48,13 +48,23 @@ export function AuthForm({ title, submitLabel, passwordAutoComplete, validate, s
   if (session) return <Navigate to="/tracker" replace />;
 
   return (
-    <section>
-      <h1>{title}</h1>
-      <form className="form" onSubmit={handleSubmit}>
+    <main className="auth-screen">
+      <div className="auth-content">
+        <header className="auth-hero">
+          <span aria-hidden="true">🥗</span>
+          <h1>DietNow</h1>
+          <p>Intelligent nutrition &amp; weight tracking</p>
+        </header>
+        <nav className="auth-switch" aria-label="Account access">
+          <NavLink to="/register">Register</NavLink>
+          <NavLink to="/login">Log in</NavLink>
+        </nav>
+        <form className="auth-fields" aria-label={submitLabel} onSubmit={handleSubmit}>
         <label>
           Email
           <input
             type="email"
+            placeholder="you@example.com"
             autoComplete="email"
             required
             value={email}
@@ -62,9 +72,10 @@ export function AuthForm({ title, submitLabel, passwordAutoComplete, validate, s
           />
         </label>
         <label>
-          Password
+          {passwordAutoComplete === 'new-password' ? 'Choose a password' : 'Password'}
           <input
             type="password"
+            placeholder={passwordAutoComplete === 'new-password' ? 'at least 8 characters' : '••••••••'}
             autoComplete={passwordAutoComplete}
             required
             value={password}
@@ -79,7 +90,8 @@ export function AuthForm({ title, submitLabel, passwordAutoComplete, validate, s
         <button type="submit" disabled={pending}>
           {submitLabel}
         </button>
-      </form>
-    </section>
+        </form>
+      </div>
+    </main>
   );
 }
