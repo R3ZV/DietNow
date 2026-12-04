@@ -41,7 +41,7 @@ With Go, Node.js, Docker Compose, `make`, `curl` and `unzip` installed, run from
 make env         # first time: create missing .env files; configure DB_PASSWORD now
 make setup       # install dependencies, download/extract USDA foods, start DB and import
 make backend     # terminal 1: starts PostgreSQL, waits for readiness, then runs the API
-make frontend    # terminal 2: starts Vite at http://localhost:5173
+make frontend    # terminal 2: prepares HTTPS, builds, and serves the PWA on port 4173
 ```
 
 For a new database, set `DB_PASSWORD` in `backend/.env` **before `make setup`**,
@@ -49,6 +49,8 @@ which now starts PostgreSQL. Keep the password unchanged for an existing databas
 Use `make seed` for optional demo data (it resets the demo profile and today's
 meal entries). Press Ctrl+C in each app terminal, then `make stop` to stop the
 database while preserving its data. Run `make help` for all available targets.
+Use `make frontend-dev` for HTTPS development with live updates on port 5173.
+For phone installation and certificate trust, see [Phone preview and installable PWA](#phone-preview-and-installable-pwa).
 The commands below also work without Make.
 
 ### USDA dataset and typo-tolerant search
@@ -124,7 +126,23 @@ curl http://localhost:8080/api/health/ready    # readiness -> 200 if PostgreSQL 
 The API also starts when the database is down (liveness stays `200`,
 readiness returns `503`), so the frontend can be developed without Docker.
 
-### Commands
+### Phone preview and installable PWA
+
+Run `make backend` in one terminal and `make frontend` in another. The frontend
+command prepares dependencies and HTTPS certificates, builds the app and serves
+the installable PWA on port **4173**. Open the printed HTTPS phone URL while
+connected to the same Wi-Fi. Use `make frontend-dev` for live updates on **5173**.
+
+Follow **[Testing DietNow as a PWA on a phone](docs/PWA.md)** for certificate
+trust, Android installation in Firefox/Chrome, iPhone installation in
+Safari/Chrome/Firefox, standalone and offline checks, and troubleshooting.
+Safari is not available on Android. Phone certificate trust and adding the app
+to the home screen are manual steps.
+
+Offline navigation shows a reconnect page; signing in, tracking and saving
+require the backend. The service worker caches only the public offline page.
+
+### Development commands
 
 | Task | Backend (`cd backend`) | Frontend (`cd frontend`) |
 |------|------------------------|--------------------------|
