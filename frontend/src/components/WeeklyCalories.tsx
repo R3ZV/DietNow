@@ -55,12 +55,6 @@ export function WeeklyCalories({ day, goalKcal }: { day: string; goalKcal: numbe
     <>
       <div className="week-chart">
         <svg viewBox="0 0 320 100" role="img" aria-label={`Calories per day for the 7 days ending ${day}`}>
-          {goalKcal != null && (
-            <>
-              <line x1="24" x2="316" y1={barTop(goalKcal)} y2={barTop(goalKcal)} stroke="#6b7a70" strokeWidth="1" strokeDasharray="4 3" />
-              <text x="316" y={barTop(goalKcal) - 5} fontSize="8" fill="#8fa398" textAnchor="end">goal {kcal(goalKcal)}</text>
-            </>
-          )}
           {days.map((entry, index) =>
             entry.kcal == null ? null : (
               <rect
@@ -74,6 +68,14 @@ export function WeeklyCalories({ day, goalKcal }: { day: string; goalKcal: numbe
                 opacity={entry.date === day ? 1 : 0.4}
               />
             ),
+          )}
+          {/* The goal overlay paints after the bars, so a bar that passes the goal
+              cannot cover the dashed line or its label. */}
+          {goalKcal != null && (
+            <>
+              <line x1="24" x2="316" y1={barTop(goalKcal)} y2={barTop(goalKcal)} stroke="#6b7a70" strokeWidth="1" strokeDasharray="4 3" />
+              <text x="316" y={barTop(goalKcal) - 5} fontSize="8" fill="#8fa398" textAnchor="end">goal {kcal(goalKcal)}</text>
+            </>
           )}
           <g fontSize="8" fill="#8fa398" textAnchor="middle">
             {days.map((entry, index) => (
