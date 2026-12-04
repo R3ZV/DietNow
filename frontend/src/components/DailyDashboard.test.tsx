@@ -4,6 +4,7 @@ import { DailyDashboard } from './DailyDashboard';
 import type { DailySummary } from '../api/tracker';
 
 const day: DailySummary = {
+  weightKg: null,
   date: '2026-11-16', meals: [],
   consumed: { caloriesKcal: 1800, proteinG: 80, carbsG: 250, fatG: 45 },
   targets: { caloriesKcal: 3000, proteinG: 140, carbsG: 450, fatG: 70 },

@@ -184,6 +184,61 @@ describe('logging portions (US-10)', () => {
   });
 });
 
+describe('weight logging (US-12)', () => {
+  const day = '2026-11-16';
+  beforeAll(() => {
+    // jsdom does not implement native modal dialogs.
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+
+  async function openSheet() {
+    mockFetch(200, { ...summary(day), weightKg: 73 });
+    renderPage('/tracker', <TrackerPage />);
+    fireEvent.click(await screen.findByRole('button', { name: "Log today's weight" }));
+    return within(screen.getByRole('dialog'));
+  }
+
+  it('prefills the viewed day and weight, and refreshes the hero after saving', async () => {
+    const sheet = await openSheet();
+    expect(sheet.getByLabelText('Date')).toHaveValue(day);
+    expect(sheet.getByLabelText('Weight (kg)')).toHaveValue(73);
+    fireEvent.change(sheet.getByLabelText('Weight (kg)'), { target: { value: '73.4' } });
+    const fetch = mockFetch(200, { ...summary(day), weightKg: 73.4 });
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('73.4 kg')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(`/api/weights/${day}`, expect.objectContaining({ method: 'PUT', body: '{"weightKg":73.4}' }));
+  });
+
+  it('blocks invalid weights; cancel discards edits without a request', async () => {
+    const sheet = await openSheet();
+    const fetch = mockFetch(200, {});
+    for (const value of ['29.9', '300.1', '73.45']) {
+      fireEvent.change(sheet.getByLabelText('Weight (kg)'), { target: { value } });
+      expect(sheet.getByLabelText('Weight (kg)')).toHaveAccessibleDescription(/30–300 kg/);
+      expect(sheet.getByRole('button', { name: 'Save' })).toBeDisabled();
+    }
+    fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('73.0 kg')).toBeInTheDocument();
+  });
+
+  it('preserves the entered weight and date after a failed save', async () => {
+    const sheet = await openSheet();
+    fireEvent.change(sheet.getByLabelText('Weight (kg)'), { target: { value: '72.9' } });
+    fireEvent.change(sheet.getByLabelText('Date'), { target: { value: '2026-11-15' } });
+    const fetch = mockFetch(500, { error: { message: 'Save failed' } });
+    fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
+    expect(await sheet.findByRole('alert')).toHaveTextContent('Save failed');
+    expect(sheet.getByLabelText('Weight (kg)')).toHaveValue(72.9);
+    expect(sheet.getByLabelText('Date')).toHaveValue('2026-11-15');
+    expect(fetch).toHaveBeenCalledWith('/api/weights/2026-11-15', expect.anything());
+    expect(sheet.getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+});
+
 /** A /api/daily-summary response with nothing logged. */
 function emptyDay(date: string) {
   return {

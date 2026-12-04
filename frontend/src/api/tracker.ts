@@ -18,6 +18,7 @@ export interface NutritionTotals {
 }
 
 export interface DailySummary {
+  weightKg: number | null;
   /** The day shown, YYYY-MM-DD. */
   date: string;
   /** The whole day, all four meals together. */
@@ -46,6 +47,13 @@ export const addMealEntry = (entry: NewMealEntry) =>
 
 /** Removes a logged entry (US-10). */
 export const deleteMealEntry = (id: number) => apiFetch(`/meals/${id}`, { method: 'DELETE' });
+
+export const saveWeight = (date: string, weightKg: number) =>
+  apiFetch<void>(`/weights/${date}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ weightKg }),
+  });
 
 /** Loads the meals of `date` (YYYY-MM-DD); without it, of today in the user's time zone. */
 export const getDailySummary = (date?: string) =>

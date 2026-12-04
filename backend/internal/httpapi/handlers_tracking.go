@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"errors"
+	"math"
 	"net/http"
 	"strconv"
 	"strings"
@@ -166,6 +167,7 @@ type mealSection struct {
 }
 
 type dailySummary struct {
+	WeightKG  *float64         `json:"weightKg"` // null when no weigh-in for this day
 	Date      models.LocalDate `json:"date"`
 	Targets   *Totals          `json:"targets"`   // null until onboarding is done
 	Consumed  Totals           `json:"consumed"`  // sum of all four meals
@@ -223,7 +225,15 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		sections[i].Subtotal = sections[i].Subtotal.rounded()
 	}
 
+	weights, err := s.weights.History(r.Context(), user.ID, day, day)
+	if err != nil {
+		s.internalError(w, "load daily weight", err)
+		return
+	}
 	out := dailySummary{Date: day, Consumed: consumed.rounded(), Meals: sections}
+	if len(weights) > 0 {
+		out.WeightKG = &weights[0].WeightKG
+	}
 	if hasProfile {
 		targets := Totals{
 			CaloriesKcal: profile.TargetCalories,
@@ -240,6 +250,36 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		out.Targets, out.Remaining = &targets, &remaining
 	}
 	WriteJSON(w, http.StatusOK, out)
+}
+
+// PUT /api/weights/{date} creates or replaces the caller's weigh-in for that local day.
+func (s *server) putWeight(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFrom(r.Context())
+	var in struct {
+		WeightKG float64 `json:"weightKg"`
+	}
+	if !decodeJSON(w, r, &in) {
+		return
+	}
+	fields := map[string]string{}
+	day, err := models.ParseLocalDate(r.PathValue("date"))
+	if err != nil {
+		fields["date"] = "format YYYY-MM-DD"
+	}
+	kg := in.WeightKG
+	if kg < nutrition.MinWeightKG || kg > nutrition.MaxWeightKG || kg != math.Round(kg*10)/10 {
+		fields["weightKg"] = "enter 30–300 kg with at most one decimal place"
+	}
+	if len(fields) > 0 {
+		WriteValidationError(w, fields)
+		return
+	}
+	log := models.WeightLog{UserID: user.ID, LoggedOn: day, WeightKG: kg}
+	if err := s.weights.Upsert(r.Context(), &log); err != nil {
+		s.internalError(w, "save weight", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // GET /api/weights?from=YYYY-MM-DD&to=YYYY-MM-DD
