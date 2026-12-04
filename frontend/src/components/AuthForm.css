@@ -1,6 +1,11 @@
-.auth-screen {
+/* Mobile browsers may expose the document canvas while panning to a focused field. */
+:root:has(.auth-screen) {
   color-scheme: dark;
   --bg: #0e1512;
+  background: var(--bg);
+}
+
+.auth-screen {
   --surface: #161f19;
   --text: #e9f1eb;
   --muted: #8fa398;
@@ -16,6 +21,9 @@
 
 .auth-content { max-width: 22.5rem; margin-inline: auto; }
 .auth-hero { padding: 3.5rem 0 2rem; text-align: center; }
+@media (max-height: 36rem) {
+  .auth-hero { padding: 1rem 0; }
+}
 .auth-hero span { font-size: 3rem; }
 .auth-hero h1 { margin: 0.5rem 0 0.25rem; color: var(--accent); }
 .auth-hero p { margin: 0; color: var(--muted); }
