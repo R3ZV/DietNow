@@ -11,7 +11,11 @@ const grams = (value: number) => Number(value.toFixed(1));
 export function DailyDashboard({ summary }: { summary: DailySummary }) {
   const { consumed, targets, remaining } = summary;
   return <section className="daily-dashboard" aria-labelledby="daily-dashboard-title">
-    <h2 id="daily-dashboard-title">Daily nutrition</h2>
+    <header className="section-heading">
+      <h2 id="daily-dashboard-title">Daily nutrition</h2>
+      <span>{summary.date}</span>
+      <Link to="/profile" aria-label="Edit nutrition profile">Edit</Link>
+    </header>
     <div className="calorie-summary" aria-live="polite" aria-atomic="true">
       <p>Total: {Math.round(consumed.caloriesKcal)} kcal</p>
       {targets && remaining && <>

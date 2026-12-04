@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { vi } from 'vitest';
 import { AuthProvider } from './AuthProvider';
+import { AccountActions } from '../components/AccountActions';
 import { Layout } from '../components/Layout';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
@@ -9,16 +10,17 @@ import { RegisterPage } from '../pages/RegisterPage';
 const session = { user: { id: 1, email: 'test@dietnow.app', displayName: '' }, expiresAt: '2099-01-01T00:00:00Z' };
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
-function app(path = '/tracker') {
+function app(path = '/profile') {
   return render(
     <MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <AuthProvider>
         <Routes>
           <Route element={<Layout />}>
             <Route path="/tracker" element={<h1>Tracker</h1>} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/register" element={<RegisterPage />} />
+            <Route path="/profile" element={<AccountActions />} />
           </Route>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
         </Routes>
       </AuthProvider>
     </MemoryRouter>,
@@ -50,6 +52,7 @@ it.each(['/login', '/register'])('updates navigation after submitting %s despite
   fireEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' }));
   expect(await screen.findByRole('heading', { name: 'Tracker' })).toBeInTheDocument();
   await act(async () => { resolveSession(response({}, 401)); });
+  fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
   expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument();
 });
@@ -73,7 +76,7 @@ it('retains login on a failed logout and clears it after a successful logout', a
   expect(screen.getByRole('button', { name: 'Log out' })).toBeEnabled();
   failLogout = false;
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
-  await waitFor(() => expect(screen.getByRole('link', { name: 'Create account' })).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Log in' })).toBeInTheDocument());
   expect(screen.queryByRole('button', { name: 'Log out' })).not.toBeInTheDocument();
   expect(fetchMock).toHaveBeenCalledWith('/api/auth/logout', expect.objectContaining({ method: 'POST' }));
 });
