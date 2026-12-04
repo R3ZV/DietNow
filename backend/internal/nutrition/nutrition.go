@@ -113,10 +113,10 @@ func (in Input) Validate() error {
 			errs["targetWeightKg"] = fmt.Sprintf("must be between %g and %g kg", MinWeightKG, MaxWeightKG)
 		} else if _, bad := errs["currentWeightKg"]; !bad {
 			if in.Goal == models.GoalBulk && in.TargetWeightKG <= in.CurrentWeightKG {
-				errs["targetWeightKg"] = "for a bulk goal, your target weight must be greater than your current weight"
+				errs["targetWeightKg"] = "For a bulk goal, your target weight must be greater than your current weight."
 			}
 			if in.Goal == models.GoalCut && in.TargetWeightKG >= in.CurrentWeightKG {
-				errs["targetWeightKg"] = "for a cut goal, your target weight must be lower than your current weight"
+				errs["targetWeightKg"] = "For a cut goal, your target weight must be lower than your current weight."
 			}
 		}
 		if in.TimeframeWeeks < MinWeeks || in.TimeframeWeeks > MaxWeeks {

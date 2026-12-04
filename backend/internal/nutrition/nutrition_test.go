@@ -167,7 +167,7 @@ func TestBulkErrorMessageMatchesBacklog(t *testing.T) {
 	in.TargetWeightKG = 65
 	var fe FieldErrors
 	errors.As(in.Validate(), &fe)
-	if fe["targetWeightKg"] != "for a bulk goal, your target weight must be greater than your current weight" {
+	if fe["targetWeightKg"] != "For a bulk goal, your target weight must be greater than your current weight." {
 		t.Errorf("message = %q", fe["targetWeightKg"])
 	}
 }

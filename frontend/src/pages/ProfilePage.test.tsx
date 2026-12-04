@@ -63,3 +63,33 @@ it('requires a session and allows retry after signing in', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.getByLabelText('Height (cm)')).toHaveValue(180));
 });
+describe('US-02 bulk goal and target weight', () => {
+  async function chooseBulk(current: string, target: string) {
+    await fill();
+    fireEvent.change(screen.getByLabelText('Current weight (kg)'), { target: { value: current } });
+    fireEvent.change(screen.getByLabelText('Goal'), { target: { value: 'bulk' } });
+    fireEvent.change(screen.getByLabelText('Target weight (kg)'), { target: { value: target } });
+    fireEvent.change(screen.getByLabelText('Timeframe (weeks)'), { target: { value: '10' } });
+  }
+  it('hides the target weight for a maintenance goal', async () => {
+    mockNew(); await fill();
+    expect(screen.queryByLabelText('Target weight (kg)')).not.toBeInTheDocument();
+  });
+  it('Scenario 1: confirms a 70 → 75 kg bulk and shows the +5 kg differential', async () => {
+    const fetch = mockNew();
+    fetch.mockResolvedValueOnce(response(200, { profile: { ...profile, currentWeightKg: 70, goal: 'bulk', targetWeightKg: 75, timeframeWeeks: 10 }, warnings: [] }));
+    await chooseBulk('70', '75');
+    expect(screen.getByTestId('weight-differential')).toHaveTextContent('Net weight change: +5 kg');
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(await screen.findByText('Goal confirmed: Bulk to 75 kg (+5 kg).')).toBeInTheDocument();
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toMatchObject({ goal: 'bulk', currentWeightKg: 70, targetWeightKg: 75, timeframeWeeks: 10 });
+  });
+  it.each(['65', '70'])('Scenario 2: rejects a bulk target of %s kg at 70 kg without saving', async target => {
+    const fetch = mockNew();
+    await chooseBulk('70', target);
+    fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('For a bulk goal, your target weight must be greater than your current weight.');
+    expect(screen.getByLabelText('Target weight (kg)')).toHaveAttribute('aria-invalid', 'true');
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});

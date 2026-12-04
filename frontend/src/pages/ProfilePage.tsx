@@ -4,13 +4,31 @@ import './ProfilePage.css';
 
 type Intake = {
   gender: string; birthDate: string; heightCm: string; currentWeightKg: string; activityLevel: string;
+  goal: string; targetWeightKg: string; timeframeWeeks: string;
 };
-type Profile = Omit<Intake, 'heightCm' | 'currentWeightKg'> & {
-  heightCm: number; currentWeightKg: number; timezone: string;
-  goal: string; targetWeightKg: number; timeframeWeeks: number;
+type NumericKey = 'heightCm' | 'currentWeightKg' | 'targetWeightKg' | 'timeframeWeeks';
+type Profile = Omit<Intake, NumericKey> & {
+  heightCm: number; currentWeightKg: number; targetWeightKg: number; timeframeWeeks: number; timezone: string;
 };
-const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '' };
+const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '', timeframeWeeks: '' };
 const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
+const goals = [['maintain', 'Maintain'], ['bulk', 'Bulk (gain weight)'], ['cut', 'Cut (lose weight)']];
+const BULK_TARGET_ERROR = 'For a bulk goal, your target weight must be greater than your current weight.';
+const CUT_TARGET_ERROR = 'For a cut goal, your target weight must be lower than your current weight.';
+
+/** Net weight differential, e.g. "+5 kg" or "-3.5 kg". */
+function formatDifferential(current: number, target: number) {
+  const diff = Math.round((target - current) * 10) / 10;
+  return `${diff > 0 ? '+' : ''}${diff} kg`;
+}
+
+function toForm(p: Profile): Intake {
+  const changing = p.goal === 'bulk' || p.goal === 'cut';
+  return {
+    gender: p.gender, birthDate: p.birthDate, heightCm: String(p.heightCm), currentWeightKg: String(p.currentWeightKg), activityLevel: p.activityLevel,
+    goal: p.goal || 'maintain', targetWeightKg: changing ? String(p.targetWeightKg) : '', timeframeWeeks: changing ? String(p.timeframeWeeks) : '',
+  };
+}
 
 export function ProfilePage() {
   const [form, setForm] = useState<Intake>(empty);
@@ -20,6 +38,7 @@ export function ProfilePage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('');
   const [saved, setSaved] = useState(false);
+  const [warnings, setWarnings] = useState<string[]>([]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -27,10 +46,7 @@ export function ProfilePage() {
     const controller = new AbortController();
     setLoading(true); setLoadFailed(false); setMessage('');
     apiFetch<{ profile: Profile }>('/profile', { signal: controller.signal })
-      .then(({ profile: p }) => {
-        setProfile(p);
-        setForm({ gender: p.gender, birthDate: p.birthDate, heightCm: String(p.heightCm), currentWeightKg: String(p.currentWeightKg), activityLevel: p.activityLevel });
-      })
+      .then(({ profile: p }) => { setProfile(p); setForm(toForm(p)); })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return;
         if (error instanceof ApiError && error.status === 404 && error.code === 'profile_not_found') return;
@@ -43,9 +59,14 @@ export function ProfilePage() {
 
   function update(key: keyof Intake, value: string) {
     setForm(current => ({ ...current, [key]: value }));
-    setErrors(current => ({ ...current, [key]: '' }));
-    setSaved(false); setMessage('');
+    // A goal or weight change can resolve the goal-consistency error too.
+    setErrors(current => ({ ...current, [key]: '', ...(key === 'goal' || key === 'currentWeightKg' ? { targetWeightKg: '' } : {}) }));
+    setSaved(false); setMessage(''); setWarnings([]);
   }
+
+  const changingWeight = form.goal === 'bulk' || form.goal === 'cut';
+  const current = Number(form.currentWeightKg), target = Number(form.targetWeightKg);
+  const showDifferential = changingWeight && form.currentWeightKg !== '' && form.targetWeightKg !== '' && current > 0 && target > 0;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -57,19 +78,28 @@ export function ProfilePage() {
     if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
     if (!form.birthDate || Number.isNaN(birth.getTime()) || age < 13 || age > 100) invalid.birthDate = 'Enter a birth date for an age between 13 and 100.';
     if (!form.heightCm || Number(form.heightCm) < 100 || Number(form.heightCm) > 250) invalid.heightCm = 'Enter a height between 100 and 250 cm.';
-    if (!form.currentWeightKg || Number(form.currentWeightKg) < 30 || Number(form.currentWeightKg) > 300) invalid.currentWeightKg = 'Enter a weight between 30 and 300 kg.';
+    if (!form.currentWeightKg || current < 30 || current > 300) invalid.currentWeightKg = 'Enter a weight between 30 and 300 kg.';
     if (!activities.some(([value]) => value === form.activityLevel)) invalid.activityLevel = 'Select an activity level.';
-    setErrors(invalid); setSaved(false); setMessage('');
+    if (!goals.some(([value]) => value === form.goal)) invalid.goal = 'Select a goal.';
+    if (changingWeight) {
+      if (!form.targetWeightKg || target < 30 || target > 300) invalid.targetWeightKg = 'Enter a target weight between 30 and 300 kg.';
+      else if (!invalid.currentWeightKg && form.goal === 'bulk' && target <= current) invalid.targetWeightKg = BULK_TARGET_ERROR;
+      else if (!invalid.currentWeightKg && form.goal === 'cut' && target >= current) invalid.targetWeightKg = CUT_TARGET_ERROR;
+      const weeks = Number(form.timeframeWeeks);
+      if (!form.timeframeWeeks || !Number.isInteger(weeks) || weeks < 1 || weeks > 104) invalid.timeframeWeeks = 'Enter a whole number of weeks between 1 and 104.';
+    }
+    setErrors(invalid); setSaved(false); setWarnings([]);
+    setMessage(invalid.targetWeightKg === BULK_TARGET_ERROR || invalid.targetWeightKg === CUT_TARGET_ERROR ? invalid.targetWeightKg : '');
     if (Object.keys(invalid).length) return;
     setSaving(true);
     try {
-      const result = await apiFetch<{ profile: Profile }>('/profile', {
+      const result = await apiFetch<{ profile: Profile; warnings?: string[] }>('/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: Number(form.currentWeightKg),
+        body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: current,
           timezone: profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          goal: profile?.goal || 'maintain', targetWeightKg: profile?.targetWeightKg || 0, timeframeWeeks: profile?.timeframeWeeks || 0 }),
+          targetWeightKg: changingWeight ? target : current, timeframeWeeks: changingWeight ? Number(form.timeframeWeeks) : 0 }),
       });
-      setProfile(result.profile); setSaved(true);
+      setProfile(result.profile); setForm(toForm(result.profile)); setWarnings(result.warnings ?? []); setSaved(true);
     } catch (error) {
       if (error instanceof ApiError) {
         setErrors(error.fields);
@@ -84,14 +114,18 @@ export function ProfilePage() {
       {errors[key] && <span className="intake-error" id={`${key}-error`}>{errors[key]}</span>}
     </div>
   );
-  const select = (key: 'gender' | 'activityLevel', label: string, options: string[][]) => (
+  const select = (key: 'gender' | 'activityLevel' | 'goal', label: string, options: string[][], placeholder = true) => (
     <div className="intake-field"><label htmlFor={key}>{label}</label>
       <select id={key} value={form[key]} onChange={e => update(key, e.target.value)} aria-invalid={!!errors[key]} aria-describedby={errors[key] ? `${key}-error` : undefined} required>
-        <option value="">Choose an option</option>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+        {placeholder && <option value="">Choose an option</option>}{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
       </select>
       {errors[key] && <span className="intake-error" id={`${key}-error`}>{errors[key]}</span>}
     </div>
   );
+  const savedGoal = profile && (profile.goal === 'bulk' || profile.goal === 'cut')
+    ? `Goal confirmed: ${profile.goal === 'bulk' ? 'Bulk' : 'Cut'} to ${profile.targetWeightKg} kg (${formatDifferential(profile.currentWeightKg, profile.targetWeightKg)}).`
+    : 'Goal confirmed: Maintain your current weight.';
+
   return <section className="intake">
     <h1>Your profile</h1>
     <p className="lead">Tell us about yourself to calculate your daily calorie and macro targets.</p>
@@ -108,10 +142,23 @@ export function ProfilePage() {
               {field('currentWeightKg', 'Current weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
               {select('activityLevel', 'Activity level', activities)}
             </div>
-            <p className="muted">Your age is calculated from your date of birth. New profiles start with a maintenance calorie target.</p>
+            <p className="muted">Your age is calculated from your date of birth.</p>
+          </fieldset>
+          <fieldset disabled={saving}>
+            <legend>Goal</legend>
+            <div className="intake-grid">
+              {select('goal', 'Goal', goals, false)}
+              {changingWeight && field('targetWeightKg', 'Target weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
+              {changingWeight && field('timeframeWeeks', 'Timeframe (weeks)', 'number', { min: 1, max: 104, step: 1 })}
+            </div>
+            {showDifferential && <p className="intake-differential" data-testid="weight-differential">Net weight change: <strong>{formatDifferential(current, target)}</strong></p>}
             <button type="submit">{saving ? 'Saving…' : 'Save profile'}</button>
           </fieldset>
-          {saved && <p role="status">Profile saved. Your calorie and macro targets have been updated.</p>}
+          {saved && <div role="status">
+            <p>Profile saved. Your calorie and macro targets have been updated.</p>
+            <p><strong>{savedGoal}</strong></p>
+            {warnings.map(w => <p key={w} className="intake-warning">{w}</p>)}
+          </div>}
         </form>}
     </>}
   </section>;
