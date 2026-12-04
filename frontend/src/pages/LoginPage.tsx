@@ -5,7 +5,6 @@ import { AuthForm } from '../components/AuthForm';
 export function LoginPage() {
   return (
     <AuthForm
-      title="Log in"
       submitLabel="Log in"
       passwordAutoComplete="current-password"
       submit={login}
