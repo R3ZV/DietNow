@@ -5,7 +5,7 @@ import { TrackerPage } from './TrackerPage';
 /** A /api/daily-summary response: one 80 g, 300 kcal entry at breakfast, the other meals empty. */
 function summary(date: string, foodName = 'Oatmeal') {
   return {
-    date,
+    date, accountCreatedOn: '2026-10-12',
     consumed: { caloriesKcal: 300, proteinG: 10, carbsG: 50, fatG: 5 },
     targets: { caloriesKcal: 3000, proteinG: 140, carbsG: 450, fatG: 70 },
     remaining: { caloriesKcal: 2700, proteinG: 130, carbsG: 400, fatG: 65 },
@@ -55,6 +55,34 @@ describe('tracker page (US-08)', () => {
     expect(screen.getByText('1200 kcal Remaining')).toBeInTheDocument();
     expect(screen.getByLabelText('Date')).toHaveValue('2026-11-15');
     expect(fetchMock).toHaveBeenCalledWith('/api/daily-summary?date=2026-11-15', expect.anything());
+  });
+
+  it('allows the signup day but not earlier dates in the calorie tracker', async () => {
+    const fetch = mockFetch(200, summary('2026-11-16'));
+    renderPage('/tracker', <TrackerPage />);
+    const picker = await screen.findByLabelText('Date');
+    expect(picker).toHaveAttribute('min', '2026-10-12');
+    fireEvent.change(picker, { target: { value: '2026-10-11' } });
+    expect(picker).toHaveValue('2026-11-16');
+    expect(fetch).not.toHaveBeenCalledWith('/api/daily-summary?date=2026-10-11', expect.anything());
+
+    mockFetch(200, summary('2026-10-12', 'Eggs'));
+    fireEvent.change(picker, { target: { value: '2026-10-12' } });
+    expect(await screen.findByText('Eggs, 80 g, 300 kcal')).toBeInTheDocument();
+    expect(picker).toHaveValue('2026-10-12');
+  });
+
+  it('keeps today as the upper limit while browsing past calorie totals', async () => {
+    mockFetch(200, summary('2026-11-16'));
+    renderPage('/tracker', <TrackerPage />);
+    const picker = await screen.findByLabelText('Date');
+    const fetch = mockFetch(200, summary('2026-11-15', 'Eggs'));
+    fireEvent.change(picker, { target: { value: '2026-11-15' } });
+    await screen.findByText('Eggs, 80 g, 300 kcal');
+    expect(picker).toHaveAttribute('max', '2026-11-16');
+    fireEvent.change(picker, { target: { value: '2026-11-17' } });
+    expect(picker).toHaveValue('2026-11-15');
+    expect(fetch).not.toHaveBeenCalledWith('/api/daily-summary?date=2026-11-17', expect.anything());
   });
 
   it('clears an old error once another day loads', async () => {
@@ -199,14 +227,19 @@ describe('weight logging (US-12)', () => {
     return within(screen.getByRole('dialog'));
   }
 
-  it('prefills the viewed day and weight, and refreshes the hero after saving', async () => {
+  it('prefills the viewed day and weight, and refreshes the chart average after saving', async () => {
     const sheet = await openSheet();
     expect(sheet.getByLabelText('Date')).toHaveValue(day);
     expect(sheet.getByLabelText('Weight (kg)')).toHaveValue(73);
     fireEvent.change(sheet.getByLabelText('Weight (kg)'), { target: { value: '73.4' } });
-    const fetch = mockFetch(200, { ...summary(day), weightKg: 73.4 });
+    const updated = { ...summary(day), weightKg: 73.4 };
+    const fetch = mockFetch(200, updated).mockImplementation(async url => Response.json(
+      url.startsWith('/api/weights?') ? { entries: [
+        { loggedOn: '2026-11-15', weightKg: 73 }, { loggedOn: day, weightKg: 73.4 },
+      ] } : updated));
     fireEvent.click(sheet.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('73.4 kg')).toBeInTheDocument();
+    expect(await screen.findByText('73.2 kg')).toBeInTheDocument();
+    expect(screen.queryByText('73.4 kg')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith(`/api/weights/${day}`, expect.objectContaining({ method: 'PUT', body: '{"weightKg":73.4}' }));
   });
@@ -222,7 +255,7 @@ describe('weight logging (US-12)', () => {
     fireEvent.click(sheet.getByRole('button', { name: 'Cancel' }));
     expect(fetch).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText('73.0 kg')).toBeInTheDocument();
+    expect(screen.queryByText('73.0 kg')).not.toBeInTheDocument();
   });
 
   it('preserves the entered weight and date after a failed save', async () => {

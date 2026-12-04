@@ -13,6 +13,8 @@ import {
 import { DailyDashboard } from '../components/DailyDashboard';
 import { FoodSearch } from '../components/FoodSearch';
 import { PortionForm } from '../components/PortionForm';
+import { useAuth } from '../auth/context';
+import { WeightProgress } from '../components/WeightProgress';
 import { WeightSheet } from '../components/WeightSheet';
 
 const mealLabels: Record<MealType, string> = {
@@ -29,6 +31,7 @@ const mealLabels: Record<MealType, string> = {
  */
 export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   const navigate = useNavigate();
+  const { session } = useAuth();
   // Unset until the user picks a day; the backend then shows today in the user's time zone.
   const [date, setDate] = useState<string>();
   const [summary, setSummary] = useState<DailySummary | null>(null);
@@ -39,6 +42,9 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   const [addingTo, setAddingTo] = useState<MealType | null>(addOnly ? 'breakfast' : null);
   const [picked, setPicked] = useState<Food | null>(null);
 
+  const [today, setToday] = useState<string>();
+  const accountCreatedOn = summary?.accountCreatedOn ?? session?.user?.createdAt?.slice(0, 10);
+  const [weightRevision, setWeightRevision] = useState(0);
   const [loggingWeight, setLoggingWeight] = useState(false);
   const weightAction = date ? 'Log weight' : "Log today's weight";
 
@@ -48,6 +54,7 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
     getDailySummary(date)
       .then((day) => {
         if (cancelled) return;
+        if (!date) setToday(day.date);
         setSummary(day);
         setError(null);
       })
@@ -122,7 +129,9 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
         <>
           <label>
             Date{' '}
-            <input type="date" value={date || summary.date} onChange={(e) => setDate(e.target.value)} />
+            <input type="date" min={accountCreatedOn} max={today} value={date || summary.date} onChange={(e) => {
+              if (e.target.validity.valid) setDate(e.target.value);
+            }} />
           </label>
           <DailyDashboard summary={summary} />
           <div className="card-grid">
@@ -157,14 +166,15 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
           </div>
           <section aria-label="Weight" className="card weight-card">
             <h2>Weight</h2>
-            <p>{summary.weightKg == null ? 'No weigh-in for this day.' : `${summary.weightKg.toFixed(1)} kg`}</p>
+            <WeightProgress key={`${summary.date}-${weightRevision}`} day={summary.date} today={today ?? summary.date} accountCreatedOn={accountCreatedOn ?? summary.date} />
             <button type="button" className="weight-primary" onClick={() => setLoggingWeight(true)}>
               {weightAction}
             </button>
           </section>
-          {loggingWeight && <WeightSheet title={weightAction} day={summary.date} weightKg={summary.weightKg}
+          {loggingWeight && <WeightSheet minDate={accountCreatedOn} maxDate={today} title={weightAction} day={summary.date} weightKg={summary.weightKg}
             onCancel={() => setLoggingWeight(false)} onSaved={(day) => {
               setLoggingWeight(false);
+              setWeightRevision(n => n + 1);
               if (day === summary.date) setReloads((n) => n + 1);
               else reloadDay(day);
             }} />}

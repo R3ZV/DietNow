@@ -16,13 +16,14 @@ type UserProfile struct {
 	UserID uint `gorm:"uniqueIndex;not null" json:"userId"` // one-to-one owner
 
 	// --- Biometrics ---
-	Gender          Gender        `gorm:"size:16;not null" json:"gender"`
-	BirthDate       LocalDate     `gorm:"type:date" json:"birthDate"` // age is derived, never stored
-	HeightCM        float64       `gorm:"not null" json:"heightCm"`
-	CurrentWeightKG float64       `gorm:"not null" json:"currentWeightKg"`
-	TargetWeightKG  float64       `json:"targetWeightKg"`
-	ActivityLevel   ActivityLevel `gorm:"size:16;not null" json:"activityLevel"`
-	Goal            Goal          `gorm:"size:16;not null" json:"goal"`
+	Gender           Gender        `gorm:"size:16;not null" json:"gender"`
+	BirthDate        LocalDate     `gorm:"type:date" json:"birthDate"` // age is derived, never stored
+	HeightCM         float64       `gorm:"not null" json:"heightCm"`
+	StartingWeightKG float64       `json:"startingWeightKg"`
+	CurrentWeightKG  float64       `gorm:"not null" json:"currentWeightKg"`
+	TargetWeightKG   float64       `json:"targetWeightKg"`
+	ActivityLevel    ActivityLevel `gorm:"size:16;not null" json:"activityLevel"`
+	Goal             Goal          `gorm:"size:16;not null" json:"goal"`
 	// TimeframeWeeks is how long the user gives themselves to reach
 	// TargetWeightKG (US-03). Zero for a maintenance goal.
 	TimeframeWeeks int `gorm:"not null;default:0" json:"timeframeWeeks"`

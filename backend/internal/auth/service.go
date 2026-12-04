@@ -58,7 +58,7 @@ func NormalizeEmail(raw string) (string, error) {
 	return email, nil
 }
 
-func (s *Service) Register(ctx context.Context, email, password, displayName string) (models.User, error) {
+func (s *Service) Register(ctx context.Context, email, password, displayName string, signupWeightKG *float64) (models.User, error) {
 	email, err := NormalizeEmail(email)
 	if err != nil {
 		return models.User{}, err
@@ -71,7 +71,7 @@ func (s *Service) Register(ctx context.Context, email, password, displayName str
 	if len([]rune(displayName)) > 120 {
 		displayName = string([]rune(displayName)[:120])
 	}
-	user := models.User{Email: email, PasswordHash: hash, DisplayName: displayName}
+	user := models.User{Email: email, PasswordHash: hash, DisplayName: displayName, SignupWeightKG: signupWeightKG}
 	if err := s.db.WithContext(ctx).Create(&user).Error; err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == "23505" { // unique_violation

@@ -196,6 +196,19 @@ func TestMVPUserDataIsolation(t *testing.T) {
 	}
 }
 
+func TestProfileEditPreservesWeightBaseline(t *testing.T) {
+	e := setup(t)
+	c := e.newClient()
+	c.register(e.uniqueEmail("baseline"))
+	for _, weight := range []float64{72.5, 73.4} {
+		res, body := c.do("PUT", "/api/profile", with(validProfile(), "currentWeightKg", weight))
+		expectStatus(t, res, http.StatusOK, body)
+		if num(body, "profile", "startingWeightKg") != 72.5 {
+			t.Fatalf("expected onboarding weight after edit: %v", body)
+		}
+	}
+}
+
 func TestMVPBiometricAndTargetBoundaries(t *testing.T) {
 	e := setup(t)
 	c := e.newClient()

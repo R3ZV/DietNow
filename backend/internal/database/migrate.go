@@ -33,5 +33,8 @@ func Migrate(db *gorm.DB) error {
 	if err := db.AutoMigrate(AllModels...); err != nil {
 		return fmt.Errorf("auto-migrate: %w", err)
 	}
-	return nil
+	// Legacy profiles did not retain the original weight. Snapshot their last
+	// known profile weight once rather than moving the baseline on every edit.
+	return db.Model(&models.UserProfile{}).Where("starting_weight_kg IS NULL").
+		UpdateColumn("starting_weight_kg", gorm.Expr("current_weight_kg")).Error
 }

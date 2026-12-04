@@ -26,10 +26,13 @@ describe('register page (US-19 scenario 1)', () => {
     });
     renderPage('/register', <RegisterPage />);
 
+    fireEvent.change(screen.getByLabelText(/Starting weight/), { target: { value: '75.6' } });
     submitRegistration('ana@example.com', 'secret123');
 
     expect(await screen.findByTestId('current-path')).toHaveTextContent('/tracker');
-    expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', expect.anything());
+    expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({
+      body: JSON.stringify({ email: 'ana@example.com', password: 'secret123', startingWeightKg: 75.6 }),
+    }));
   });
 
   it('shows the server message when the account cannot be created', async () => {
