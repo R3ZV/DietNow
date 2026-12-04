@@ -1,7 +1,7 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 const tabs = [
-  { to: '/tracker', label: 'Stats', icon: 'M3 20h18M6 17v-6m6 6V4m6 13V8' },
+  { to: '/', label: 'Stats', icon: 'M3 20h18M6 17v-6m6 6V4m6 13V8' },
   { to: '/chat', label: 'Coach', icon: 'M4 5h16v11H8l-4 4z' },
   { to: '/add', label: 'Add food', icon: 'M12 5v14M5 12h14' },
   { to: '/favorites', label: 'Favorites', icon: 'M12 21C7 17 3 13.5 3 9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 9 2.5C21 13.5 17 17 12 21Z' },

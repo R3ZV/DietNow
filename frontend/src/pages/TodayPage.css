@@ -1,0 +1,63 @@
+/* Today screen (mock section 3), ported from design/mockups styles.css. */
+.day-nav { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0 1rem; }
+.day-nav h1 { margin: 0; font-size: 1.6rem; }
+.day-nav button {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+.day-nav button:disabled { color: #4d5b52; cursor: default; }
+
+.cal-hero { text-align: center; padding: 1.25rem 0 1.75rem; }
+.cal-big { font-size: 3rem; font-weight: 800; line-height: 1; }
+.cal-big span { font-size: 1.6rem; font-weight: 600; color: var(--muted); }
+.cal-label { margin-top: 0.4rem; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-size: 0.8rem; }
+.cal-sub {
+  margin-top: 0.75rem;
+  display: inline-block;
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.cal-sub.over { background: rgba(229, 72, 77, 0.16); color: var(--danger); }
+.cal-hero .muted { margin-top: 0.75rem; }
+
+.meal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.75rem 0.9rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+.meal-row .what b { display: block; }
+.meal-row .what span { color: var(--muted); font-size: 0.8rem; }
+.meal-row .kcal { white-space: nowrap; font-weight: 700; align-self: center; }
+
+.section-head { display: flex; justify-content: space-between; align-items: center; margin: 1.5rem 0 0.75rem; }
+.section-head h2 { font-size: 0.95rem; margin: 0; color: var(--muted); }
+.range-label { color: var(--accent); font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0; }
+
+.stat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; margin: 0.75rem 0; }
+.stat-cards .stat {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 0.7rem 0.5rem;
+  text-align: center;
+}
+.stat-cards .stat b { display: block; font-size: 1.05rem; }
+.stat-cards .stat span { font-size: 0.72rem; color: var(--muted); }
+
+.today-weight-button { width: 100%; margin: 0.75rem 0 1rem; }

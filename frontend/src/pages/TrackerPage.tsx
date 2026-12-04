@@ -77,7 +77,7 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   async function logPortion(entry: NewMealEntry) {
     await addMealEntry(entry);
     if (addOnly) {
-      navigate('/tracker');
+      navigate('/');
       return;
     }
     setAddingTo(null);
@@ -119,7 +119,7 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
 
   return (
     <section>
-      <h1>{date ? 'Daily Tracker' : 'Today'}</h1>
+      <h1>Daily Tracker</h1>
       {error && (
         <p role="alert" className="status-error">
           {error}

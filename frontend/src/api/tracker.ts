@@ -62,5 +62,5 @@ export const saveWeight = (date: string, weightKg: number) =>
   });
 
 /** Loads the meals of `date` (YYYY-MM-DD); without it, of today in the user's time zone. */
-export const getDailySummary = (date?: string) =>
-  apiFetch<DailySummary>(date ? `/daily-summary?date=${date}` : '/daily-summary');
+export const getDailySummary = (date?: string, signal?: AbortSignal) =>
+  apiFetch<DailySummary>(date ? `/daily-summary?date=${date}` : '/daily-summary', { signal });
