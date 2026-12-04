@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help env setup dataset import-dataset db backend frontend seed stop test build
+.PHONY: help env setup dataset import-dataset db backend frontend frontend-pwa frontend-dev frontend-https seed stop test build
 
 DATASET_NAME := FoodData_Central_foundation_food_json_2026-10-29
 DATASET_URL := https://fdc.nal.usda.gov/fdc-datasets/$(DATASET_NAME).zip
@@ -12,12 +12,16 @@ help:
 	@echo "  make dataset   Download and extract the USDA Foundation dataset"
 	@echo "  make import-dataset  Migrate PostgreSQL and import the downloaded foods"
 	@echo "  make backend   Start PostgreSQL, wait for readiness, and run the API"
-	@echo "  make frontend  Run the frontend in a second terminal"
+	@echo "  make frontend  Prepare HTTPS, build, and serve the installable PWA (port 4173)"
+	@echo "  make frontend-dev  Prepare HTTPS and run the frontend with live updates (port 5173)"
+	@echo "  make frontend-https  Install frontend dependencies and generate local certificates"
 	@echo "  make seed      Start PostgreSQL and load demo data"
 	@echo "  make stop      Stop PostgreSQL, preserving its data"
 	@echo "  make test      Run backend and frontend tests"
 	@echo "  make build     Build backend packages and the frontend"
-	@echo "Open http://localhost:5173. Press Ctrl+C in each app terminal to stop it."
+	@echo "Keep make backend running in another terminal. Phone URLs are printed during HTTPS setup."
+	@echo "Trust frontend/.certs/dietnow-local-ca.crt on your phone once (see README)."
+	@echo "Press Ctrl+C in each app terminal to stop it."
 
 # Preserve existing configuration, including credentials for an existing DB.
 env:
@@ -53,8 +57,21 @@ db: env
 backend: db
 	cd backend && go run ./cmd/api
 
-frontend: env
-	cd frontend && npm run dev
+# Refresh dependencies only when their manifests change or node_modules is missing.
+frontend/node_modules/.package-lock.json: frontend/package.json frontend/package-lock.json
+	cd frontend && npm ci
+
+frontend-https: env frontend/node_modules/.package-lock.json
+	cd frontend && npm run setup:https
+
+frontend: frontend-pwa
+
+frontend-pwa: frontend-https
+	cd frontend && npm run build
+	cd frontend && npm run preview:https
+
+frontend-dev: frontend-https
+	cd frontend && npm run dev:https
 
 # Optional: seed replaces the demo user's profile and today's demo entries.
 seed: db

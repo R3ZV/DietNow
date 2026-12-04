@@ -7,6 +7,7 @@
 !**/.env.example
 !**/.env.*.example
 **/node_modules
+**/.certs
 frontend/dist
 frontend/coverage
 backend/bin
