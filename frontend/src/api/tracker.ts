@@ -18,6 +18,7 @@ export interface NutritionTotals {
 }
 
 export interface DailySummary {
+  accountCreatedOn?: string; // Signup day in the tracker time zone.
   weightKg: number | null;
   /** The day shown, YYYY-MM-DD. */
   date: string;
@@ -47,6 +48,11 @@ export const addMealEntry = (entry: NewMealEntry) =>
 
 /** Removes a logged entry (US-10). */
 export const deleteMealEntry = (id: number) => apiFetch(`/meals/${id}`, { method: 'DELETE' });
+
+export interface WeighIn { loggedOn: string; weightKg: number }
+
+export const getWeightHistory = (from: string, to: string, signal: AbortSignal) =>
+  apiFetch<{ entries: WeighIn[]; signupWeightKg?: number | null }>(`/weights?from=${from}&to=${to}`, { signal });
 
 export const saveWeight = (date: string, weightKg: number) =>
   apiFetch<void>(`/weights/${date}`, {

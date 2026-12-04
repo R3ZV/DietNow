@@ -19,6 +19,9 @@ type User struct {
 	UpdatedAt    time.Time      `json:"updatedAt"`
 	DeletedAt    gorm.DeletedAt `gorm:"index" json:"-"` // soft delete
 
+	// Optional for accounts created before signup collected a baseline.
+	SignupWeightKG *float64 `json:"-"`
+
 	// Associations.
 	Profile     *UserProfile `gorm:"constraint:OnDelete:CASCADE;" json:"profile,omitempty"`
 	WeightLogs  []WeightLog  `gorm:"constraint:OnDelete:CASCADE;" json:"weightLogs,omitempty"`

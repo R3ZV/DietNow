@@ -6,12 +6,14 @@ import './WeightSheet.css';
 interface Props {
   title: string;
   day: string;
+  minDate?: string;
+  maxDate?: string;
   weightKg: number | null;
   onCancel: () => void;
   onSaved: (day: string) => void;
 }
 
-export function WeightSheet({ title, day, weightKg, onCancel, onSaved }: Props) {
+export function WeightSheet({ title, day, minDate, maxDate, weightKg, onCancel, onSaved }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [date, setDate] = useState(day);
   const [weight, setWeight] = useState(weightKg?.toFixed(1) ?? '');
@@ -19,6 +21,7 @@ export function WeightSheet({ title, day, weightKg, onCancel, onSaved }: Props) 
   const [error, setError] = useState('');
   const kg = Number(weight);
   const valid = kg >= 30 && kg <= 300 && Number.isInteger(kg * 10);
+  const validDate = !!date && (!minDate || date >= minDate) && (!maxDate || date <= maxDate);
   const invalid = weight !== '' && !valid;
 
   useEffect(() => {
@@ -29,7 +32,7 @@ export function WeightSheet({ title, day, weightKg, onCancel, onSaved }: Props) 
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!valid || !date || pending) return;
+    if (!valid || !validDate || pending) return;
     setPending(true);
     setError('');
     try {
@@ -52,14 +55,14 @@ export function WeightSheet({ title, day, weightKg, onCancel, onSaved }: Props) 
             value={weight} disabled={pending} onChange={(e) => setWeight(e.target.value)} />
         </label>
         <label>Date
-          <input type="date" required value={date} disabled={pending} onChange={(e) => setDate(e.target.value)} />
+          <input type="date" min={minDate} max={maxDate} required value={date} disabled={pending} onChange={(e) => setDate(e.target.value)} />
         </label>
       </div>
       {invalid && <p id="weight-hint" className="status-error">Enter 30–300 kg with at most one decimal place.</p>}
       {error && <p role="alert" className="status-error">{error}</p>}
       <div className="weight-actions">
         <button type="button" disabled={pending} onClick={onCancel}>Cancel</button>
-        <button className="weight-primary" disabled={pending || !valid || !date}>{pending ? 'Saving…' : 'Save'}</button>
+        <button className="weight-primary" disabled={pending || !valid || !validDate}>{pending ? 'Saving…' : 'Save'}</button>
       </div>
     </form>
   </dialog>;

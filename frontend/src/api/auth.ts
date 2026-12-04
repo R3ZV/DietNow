@@ -10,10 +10,11 @@ import { apiFetch } from './client';
 export interface Credentials {
   email: string;
   password: string;
+  startingWeightKg?: number; // Registration only.
 }
 
 export interface AuthResponse {
-  user: { id: number; email: string; displayName: string };
+  user: { id: number; email: string; displayName: string; createdAt?: string };
   /** When the session expires (RFC 3339). */
   expiresAt: string;
 }

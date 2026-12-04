@@ -50,7 +50,8 @@ export function mockFetch(status: number, body: unknown) {
   // A fresh Response per call: a response body can be read only once.
   const fetchMock = vi.fn(
     async (url: string) =>
-      new Response(JSON.stringify(url === '/api/auth/me' ? { error: { code: 'unauthorized' } } : body), {
+      new Response(JSON.stringify(url === '/api/auth/me' ? { error: { code: 'unauthorized' } }
+        : url.startsWith('/api/weights?') ? { entries: [] } : body), {
         status: url === '/api/auth/me' ? 401 : status,
         headers: { 'Content-Type': 'application/json' },
       }),

@@ -1,0 +1,10 @@
+.weight-range-controls { display: flex; justify-content: space-between; gap: .5rem; }
+.weight-progress svg:focus-visible { outline: 2px solid var(--accent); }
+.weight-progress { margin: 1rem 0; }
+.weight-range { display: flex; justify-content: space-between; gap: .4rem; color: var(--muted); font-size: .8rem; }
+.weight-progress svg { display: block; width: 100%; margin-top: .5rem; cursor: crosshair; touch-action: pan-y; user-select: none; }
+.weight-progress svg text { fill: var(--muted); font-size: 9px; }
+.weight-baseline text { paint-order: stroke; stroke: var(--surface); stroke-width: 2px; }
+.weight-readout { display: grid; justify-items: center; margin: .5rem 0; font-variant-numeric: tabular-nums; }
+.weight-readout strong { font-size: 1.5rem; }
+.weight-readout small { color: var(--muted); }

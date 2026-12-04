@@ -23,6 +23,7 @@ export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }
   const navigate = useNavigate();
   const { session, setSession } = useAuth();
   const [email, setEmail] = useState('');
+  const [startingWeight, setStartingWeight] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -37,7 +38,7 @@ export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }
     setError(null);
     setPending(true);
     try {
-      setSession(await submit({ email, password }));
+      setSession(await submit({ email, password, ...(startingWeight && passwordAutoComplete === 'new-password' ? { startingWeightKg: Number(startingWeight) } : {}) }));
       navigate('/tracker');
     } catch (err) {
       setError(errorMessage(err));
@@ -82,6 +83,12 @@ export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
+        {passwordAutoComplete === 'new-password' && <label>
+          Starting weight (kg, optional)
+          <input type="number" min="30" max="300" step="0.1" value={startingWeight}
+            onChange={event => setStartingWeight(event.target.value)} />
+          <small>Sets the baseline on your weight chart.</small>
+        </label>}
         {error && (
           <p role="alert" className="status-error">
             {error}

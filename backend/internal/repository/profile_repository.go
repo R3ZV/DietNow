@@ -32,6 +32,8 @@ func (r *ProfileRepository) Get(ctx context.Context, userID uint) (models.UserPr
 // trusted userID argument; the unique user_id index turns a second save into
 // an update of the same row.
 func (r *ProfileRepository) Upsert(ctx context.Context, userID uint, p *models.UserProfile) error {
+	// Set only on INSERT; profile edits must not move the chart baseline.
+	p.StartingWeightKG = p.CurrentWeightKG
 	p.ID = 0
 	p.UserID = userID
 	return r.db.WithContext(ctx).

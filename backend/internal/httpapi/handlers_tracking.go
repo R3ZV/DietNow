@@ -167,12 +167,13 @@ type mealSection struct {
 }
 
 type dailySummary struct {
-	WeightKG  *float64         `json:"weightKg"` // null when no weigh-in for this day
-	Date      models.LocalDate `json:"date"`
-	Targets   *Totals          `json:"targets"`   // null until onboarding is done
-	Consumed  Totals           `json:"consumed"`  // sum of all four meals
-	Remaining *Totals          `json:"remaining"` // targets - consumed; negative = over budget
-	Meals     []mealSection    `json:"meals"`     // always breakfast, lunch, dinner, snack
+	AccountCreatedOn models.LocalDate `json:"accountCreatedOn"`
+	WeightKG         *float64         `json:"weightKg"` // null when no weigh-in for this day
+	Date             models.LocalDate `json:"date"`
+	Targets          *Totals          `json:"targets"`   // null until onboarding is done
+	Consumed         Totals           `json:"consumed"`  // sum of all four meals
+	Remaining        *Totals          `json:"remaining"` // targets - consumed; negative = over budget
+	Meals            []mealSection    `json:"meals"`     // always breakfast, lunch, dinner, snack
 }
 
 // GET /api/daily-summary?date=YYYY-MM-DD — the dashboard: the four meals with
@@ -230,7 +231,7 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "load daily weight", err)
 		return
 	}
-	out := dailySummary{Date: day, Consumed: consumed.rounded(), Meals: sections}
+	out := dailySummary{AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
 	if len(weights) > 0 {
 		out.WeightKG = &weights[0].WeightKG
 	}
@@ -300,5 +301,5 @@ func (s *server) listWeights(w http.ResponseWriter, r *http.Request) {
 	if logs == nil {
 		logs = []models.WeightLog{}
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"entries": logs})
+	WriteJSON(w, http.StatusOK, map[string]any{"entries": logs, "signupWeightKg": user.SignupWeightKG})
 }
