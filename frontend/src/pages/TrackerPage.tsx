@@ -26,7 +26,7 @@ const mealLabels: Record<MealType, string> = {
  * Add Food opens a food search under that meal (US-09); picking a food asks for the grams
  * and logs the portion (US-10).
  */
-export function TrackerPage() {
+export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   const navigate = useNavigate();
   // Unset until the user picks a day; the backend then shows today in the user's time zone.
   const [date, setDate] = useState<string>();
@@ -35,7 +35,7 @@ export function TrackerPage() {
   // Bumped to reload the day after a change.
   const [reloads, setReloads] = useState(0);
   // The meal whose Add Food panel is open (one at a time), and the food picked in it.
-  const [addingTo, setAddingTo] = useState<MealType | null>(null);
+  const [addingTo, setAddingTo] = useState<MealType | null>(addOnly ? 'breakfast' : null);
   const [picked, setPicked] = useState<Food | null>(null);
 
   useEffect(() => {
@@ -65,6 +65,10 @@ export function TrackerPage() {
 
   async function logPortion(entry: NewMealEntry) {
     await addMealEntry(entry);
+    if (addOnly) {
+      navigate('/tracker');
+      return;
+    }
     setAddingTo(null);
     setPicked(null);
     reloadDay(entry.date);
@@ -85,9 +89,26 @@ export function TrackerPage() {
     setReloads((n) => n + 1);
   }
 
+  function foodPanel(meal: MealType, day: string) {
+    return picked ? (
+      <PortionForm food={picked} onSubmit={(grams) => logPortion({ date: day, mealType: meal, foodId: picked.id, grams })} />
+    ) : <FoodSearch onSelect={setPicked} />;
+  }
+
+  if (addOnly) return <section>
+    <h1>Add food</h1>
+    {error && <p role="alert" className="status-error">{error}</p>}
+    {summary && addingTo && <>
+      <label>Meal <select value={addingTo} onChange={(e) => setAddingTo(e.target.value as MealType)}>
+        {summary.meals.map(({ mealType }) => <option key={mealType} value={mealType}>{mealLabels[mealType]}</option>)}
+      </select></label>
+      {foodPanel(addingTo, summary.date)}
+    </>}
+  </section>;
+
   return (
     <section>
-      <h1>Daily Tracker</h1>
+      <h1>{date ? 'Daily Tracker' : 'Today'}</h1>
       {error && (
         <p role="alert" className="status-error">
           {error}
@@ -126,17 +147,7 @@ export function TrackerPage() {
                 >
                   Add Food
                 </button>
-                {addingTo === meal.mealType &&
-                  (picked ? (
-                    <PortionForm
-                      food={picked}
-                      onSubmit={(grams) =>
-                        logPortion({ date: summary.date, mealType: meal.mealType, foodId: picked.id, grams })
-                      }
-                    />
-                  ) : (
-                    <FoodSearch onSelect={setPicked} />
-                  ))}
+                {addingTo === meal.mealType && foodPanel(meal.mealType, summary.date)}
               </section>
             ))}
           </div>

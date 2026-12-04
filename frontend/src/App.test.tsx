@@ -27,15 +27,19 @@ describe('app routing and layout', () => {
   });
 
   it.each([
-    ['/tracker', /daily tracker/i],
-    ['/chat', /ai nutritionist/i],
-    ['/profile', /profile/i],
-  ])('routes %s to its page', async (path, heading) => {
+    ['/tracker', /today/i, 'Stats'],
+    ['/chat', /coach/i, 'Coach'],
+    ['/add', /add food/i, 'Add food'],
+    ['/favorites', /favorites/i, 'Favorites'],
+    ['/profile', /profile/i, 'Settings'],
+  ])('routes %s to its page and marks its tab current', async (path, heading, tab) => {
     mockFetch(404, { error: { code: 'not_found' } });
     if (path === '/profile') mockFetch(404, { error: { code: 'profile_not_found' } });
     renderAt(path);
     expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
-    await screen.findByRole('link', { name: 'Log in' });
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(nav.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/tracker', '/chat', '/add', '/favorites', '/profile']);
+    expect(nav.getByRole('link', { current: 'page' })).toHaveAccessibleName(tab);
     if (path === '/profile') await waitFor(() => expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument());
   });
 
@@ -52,10 +56,10 @@ describe('app routing and layout', () => {
     expect(modes.getByRole('link', { name: other })).toHaveAttribute('href', destination);
   });
 
-  it('links to the login and registration pages from the header (US-19)', async () => {
+  it('links to the login and registration pages from Settings (US-19)', async () => {
     mockFetch(401, {});
-    renderAt('/chat');
-    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    renderAt('/profile');
+    const nav = within(await screen.findByRole('region', { name: 'Account' }));
 
     expect(await nav.findByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
     expect(nav.getByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/register');
@@ -65,6 +69,6 @@ describe('app routing and layout', () => {
     mockFetch(401, {});
     renderAt('/nope');
     expect(screen.getByRole('heading', { level: 1, name: /page not found/i })).toBeInTheDocument();
-    await screen.findByRole('link', { name: 'Log in' });
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
   });
 });

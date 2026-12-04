@@ -81,6 +81,22 @@ describe('tracker page (US-08)', () => {
 });
 
 describe('adding food from the tracker (US-09)', () => {
+  it('logs a portion from the + tab into the selected meal and returns to Stats', async () => {
+    mockFetch(200, summary('2026-11-16'));
+    renderPage('/add', <TrackerPage addOnly />);
+    fireEvent.change(await screen.findByLabelText('Meal'), { target: { value: 'dinner' } });
+    const fetchMock = mockFetch(200, { foods: [{ id: 2, name: 'Rice', nutrition: { caloriesKcal: 130, proteinG: 3, carbsG: 28, fatG: 0 } }] });
+    fireEvent.change(screen.getByLabelText('Search food'), { target: { value: 'Rice' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Rice:/ }));
+    fireEvent.change(screen.getByLabelText('Grams of Rice'), { target: { value: '100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/tracker');
+    expect(fetchMock).toHaveBeenCalledWith('/api/meals', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ date: '2026-11-16', mealType: 'dinner', foodId: 2, grams: 100 }),
+    }));
+  });
+
   it('opens the food search under the meal whose Add Food was tapped', async () => {
     mockFetch(200, summary('2026-11-16'));
     renderPage('/tracker', <TrackerPage />);

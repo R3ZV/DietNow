@@ -1,5 +1,6 @@
 import { AuthProvider } from './auth/AuthProvider';
 import { Outlet, type RouteObject } from 'react-router-dom';
+import { AccountActions } from './components/AccountActions';
 import { Layout } from './components/Layout';
 import { ProfilePage } from './pages/ProfilePage';
 import { HomePage } from './pages/HomePage';
@@ -36,16 +37,18 @@ export const routes: RouteObject[] = [
         children: [
           { index: true, element: <HomePage /> },
           { path: 'tracker', element: <TrackerPage /> },
+          { path: 'add', element: <TrackerPage addOnly /> },
+          { path: 'favorites', element: <PlaceholderPage title="Favorites" description="Your saved meals and foods." /> },
           {
             path: 'chat',
             element: (
               <PlaceholderPage
-                title="AI Nutritionist"
+                title="Coach"
                 description="Chat about food, get recipes from what's in your fridge, and save favorites."
               />
             ),
           },
-          { path: 'profile', element: <ProfilePage /> },
+          { path: 'profile', element: <><ProfilePage /><AccountActions /></> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
