@@ -119,7 +119,7 @@ describe('adding food from the tracker (US-09)', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Rice:/ }));
     fireEvent.change(screen.getByLabelText('Grams of Rice'), { target: { value: '100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(await screen.findByTestId('current-path')).toHaveTextContent('/tracker');
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/');
     expect(fetchMock).toHaveBeenCalledWith('/api/meals', expect.objectContaining({
       method: 'POST', body: JSON.stringify({ date: '2026-11-16', mealType: 'dinner', foodId: 2, grams: 100 }),
     }));

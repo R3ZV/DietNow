@@ -1,0 +1,36 @@
+/* WHOOP-style macro dials, ported from design/mockups styles.css. */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+.tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 0.9rem 0.4rem;
+  text-align: center;
+}
+.tile .ring {
+  --pct: 0;
+  --color: var(--accent);
+  width: 78px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--color) calc(var(--pct) * 3.6deg), var(--track) 0);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 0.5rem;
+}
+.tile .ring i {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.tile.fat .ring { --color: var(--fat); }
+.tile.carbs .ring { --color: var(--carbs); }
+.tile .ring.over { --color: var(--danger); }
+.tile h3 { margin: 0.15rem 0 0; font-size: 0.9rem; }
+.tile p { margin: 0.15rem 0 0; font-size: 0.78rem; color: var(--muted); }

@@ -3,7 +3,7 @@ import { Outlet, type RouteObject } from 'react-router-dom';
 import { AccountActions } from './components/AccountActions';
 import { Layout } from './components/Layout';
 import { ProfilePage } from './pages/ProfilePage';
-import { HomePage } from './pages/HomePage';
+import { TodayPage } from './pages/TodayPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PlaceholderPage } from './pages/PlaceholderPage';
@@ -35,7 +35,7 @@ export const routes: RouteObject[] = [
       {
         element: <Layout />,
         children: [
-          { index: true, element: <HomePage /> },
+          { index: true, element: <TodayPage /> },
           { path: 'tracker', element: <TrackerPage /> },
           { path: 'add', element: <TrackerPage addOnly /> },
           { path: 'favorites', element: <PlaceholderPage title="Favorites" description="Your saved meals and foods." /> },
