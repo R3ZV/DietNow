@@ -13,6 +13,7 @@ import {
 import { DailyDashboard } from '../components/DailyDashboard';
 import { FoodSearch } from '../components/FoodSearch';
 import { PortionForm } from '../components/PortionForm';
+import { WeightSheet } from '../components/WeightSheet';
 
 const mealLabels: Record<MealType, string> = {
   breakfast: 'Breakfast',
@@ -37,6 +38,9 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   // The meal whose Add Food panel is open (one at a time), and the food picked in it.
   const [addingTo, setAddingTo] = useState<MealType | null>(addOnly ? 'breakfast' : null);
   const [picked, setPicked] = useState<Food | null>(null);
+
+  const [loggingWeight, setLoggingWeight] = useState(false);
+  const weightAction = date ? 'Log weight' : "Log today's weight";
 
   useEffect(() => {
     // `cancelled` drops a slow answer for a day the user has already left.
@@ -151,6 +155,19 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
               </section>
             ))}
           </div>
+          <section aria-label="Weight" className="card weight-card">
+            <h2>Weight</h2>
+            <p>{summary.weightKg == null ? 'No weigh-in for this day.' : `${summary.weightKg.toFixed(1)} kg`}</p>
+            <button type="button" className="weight-primary" onClick={() => setLoggingWeight(true)}>
+              {weightAction}
+            </button>
+          </section>
+          {loggingWeight && <WeightSheet title={weightAction} day={summary.date} weightKg={summary.weightKg}
+            onCancel={() => setLoggingWeight(false)} onSaved={(day) => {
+              setLoggingWeight(false);
+              if (day === summary.date) setReloads((n) => n + 1);
+              else reloadDay(day);
+            }} />}
         </>
       )}
     </section>

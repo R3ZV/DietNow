@@ -127,6 +127,7 @@ reported as `404`.
 | `GET /api/meals` | `?date=YYYY-MM-DD` | `200 {date, entries}` | US-08 |
 | `DELETE /api/meals/{id}` | – | `204` | US-10 |
 | `GET /api/daily-summary` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, targets, consumed, remaining, meals[4]}`; `targets`/`remaining` are `null` before onboarding, `remaining` goes negative when over budget | US-08, US-11 |
+| `PUT /api/weights/{date}` | `{weightKg}` (30–300 kg, at most one decimal) | `204`; replaces the caller's weigh-in for that day, exposed as `weightKg` in the daily summary | US-12 |
 | `GET /api/weights` | `?from=&to=` | `200 {entries}` | US-12 |
 
 **Calorie engine** (`backend/internal/nutrition`): Mifflin-St Jeor BMR, TDEE

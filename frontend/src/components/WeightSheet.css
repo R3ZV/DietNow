@@ -1,0 +1,24 @@
+.weight-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 34rem);
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: .6rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+.weight-sheet::backdrop { background: rgb(0 0 0 / 65%); }
+.weight-sheet::before {
+  content: ''; display: block; width: 2.5rem; height: .25rem;
+  margin: 0 auto; border-radius: 1rem; background: var(--muted);
+}
+.weight-fields, .weight-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.weight-fields label { display: grid; gap: .25rem; color: var(--muted); }
+.weight-fields input { min-width: 0; }
+.weight-actions { margin-top: 1rem; }
+.weight-card p { margin-block: .5rem 1rem; font-size: 1.4rem; }
+.app-main .weight-primary { width: 100%; background: var(--accent); color: #0a1c10; font-weight: 700; }
