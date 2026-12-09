@@ -422,7 +422,8 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	chicken := alice.catalogFood("Chicken Breast, cooked")["id"]
 
 	model.script = []coach.Message{
-		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": " "}),
+		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": " "},
+			"search_foods", map[string]any{"query": "zzqx"}, "search_foods", map[string]any{"query": "oats rolled"}),
 		calls(
 			"show_recipe", recipeArgs("Ghost", 999999999, 80, "lunch"),
 			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
@@ -440,10 +441,21 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	if a.status != http.StatusOK || a.err != "" {
 		t.Fatalf("answer %+v", a)
 	}
-	if searched := toolResults(model.calls[1]); !strings.Contains(searched[1], "query is required") {
+	searched := toolResults(model.calls[1])
+	if !strings.Contains(searched[1], "query is required") {
 		t.Errorf("empty search: %q", searched[1])
 	}
-	results := toolResults(model.calls[2])[2:] // after the two search results
+	// The fuzzy search always finds something; only foods named like the
+	// query's first word are offered, or the model takes beef for berries.
+	if !strings.HasPrefix(searched[2], "No foods found") {
+		t.Errorf("unrelated foods offered: %q", searched[2])
+	}
+	for _, line := range strings.Split(strings.TrimSpace(searched[3]), "\n") {
+		if !strings.Contains(strings.ToLower(line), "oat") {
+			t.Errorf("search for oats offered %q", line)
+		}
+	}
+	results := toolResults(model.calls[2])[4:] // after the four search results
 	if len(results) != 9 {
 		t.Fatalf("every call needs a result: %q", results)
 	}
@@ -453,6 +465,9 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
+	}
+	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[7], "language") {
+		t.Errorf("errors must ask for a retry and success must remind the reply language: %q", results)
 	}
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
 		t.Fatalf("only the valid recipe may reach the card: %v", a.done)
