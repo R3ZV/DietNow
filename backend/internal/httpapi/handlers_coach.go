@@ -121,7 +121,7 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		return rc.Flush()
 	}
 
-	turn := &coachTurn{s: s, userID: user.ID, question: question}
+	turn := &coachTurn{s: s, userID: user.ID}
 	if day.Remaining != nil {
 		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
 	}

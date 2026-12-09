@@ -29,7 +29,8 @@ var coachTools = []coach.Tool{
 	{
 		Name:        "show_recipe",
 		Description: "Show the user one recipe card they can log or save. Use only food ids from search_foods; the app computes the nutrition.",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["name","mealType","minutes","ingredients","steps"],"properties":{
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["language","name","mealType","minutes","ingredients","steps"],"properties":{
+			"language":{"type":"string","description":"the language of the user's latest message, e.g. English, Romanian"},
 			"name":{"type":"string"},
 			"mealType":{"type":"string","enum":["breakfast","lunch","dinner","snack"]},
 			"minutes":{"type":"integer","description":"total time to make it"},
@@ -47,9 +48,8 @@ const foodSearchLimit = 8
 // invents food ids. Search applies the user's food visibility, so found foods
 // are always ones the user may see.
 type coachTurn struct {
-	s        *server
-	userID   uint
-	question string
+	s      *server
+	userID uint
 	// Today's calorie target and what is left of it; a zero target (no
 	// profile yet) turns the size check off.
 	kcalTarget, kcalLeft float64
@@ -67,9 +67,7 @@ func (t *coachTurn) run(ctx context.Context, call coach.ToolCall) string {
 		if t.recipe == nil { // without this nudge the model often gives up and answers without a card
 			out += " Fix it and call show_recipe again."
 		}
-		// The reply is written next. Told only "the user's language", the model
-		// answered English questions in Spanish or German after the searches.
-		return out + fmt.Sprintf(" Reply in the language of the user's message: %q.", t.question)
+		return out
 	}
 	return "Error: unknown tool " + call.Function.Name
 }
@@ -168,6 +166,7 @@ func nameMatches(name, query string) bool {
 
 // Recipe card limits: enough for a home meal, small enough for a card.
 const (
+	maxLanguageName  = 30
 	maxRecipeName    = 100
 	maxRecipeMinutes = 240
 	maxRecipeItems   = 15
@@ -178,6 +177,7 @@ func (t *coachTurn) showRecipe(args string) string {
 		return "Error: only one recipe per answer, and one is already shown."
 	}
 	var in struct {
+		Language    string          `json:"language"`
 		Name        string          `json:"name"`
 		MealType    models.MealType `json:"mealType"`
 		Minutes     int             `json:"minutes"`
@@ -190,8 +190,10 @@ func (t *coachTurn) showRecipe(args string) string {
 	if err := json.Unmarshal([]byte(args), &in); err != nil {
 		return "Error: arguments do not match show_recipe."
 	}
-	name := strings.TrimSpace(in.Name)
+	name, language := strings.TrimSpace(in.Name), strings.TrimSpace(in.Language)
 	switch {
+	case language == "" || utf8.RuneCountInString(language) > maxLanguageName:
+		return "Error: language must name the language of the user's latest message, e.g. English."
 	case name == "" || utf8.RuneCountInString(name) > maxRecipeName:
 		return fmt.Sprintf("Error: name must be 1-%d characters.", maxRecipeName)
 	case !in.MealType.Valid():
@@ -228,9 +230,11 @@ func (t *coachTurn) showRecipe(args string) string {
 			recipe.Total.CaloriesKcal, recipe.MealType, limit)
 	}
 	t.recipe = &recipe
-	// The model writes its text after this, so it quotes our numbers, not its own guess.
-	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein.",
-		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG)
+	// The model writes its text after this, so it quotes our numbers, not its
+	// own guess. Told "reply in the language of the user's message" here, it
+	// answered English questions in Dutch; the language it named itself holds.
+	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein. Reply in %s.",
+		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, language)
 }
 
 // Usual meal sizes, as shares of the daily calorie target. The day context

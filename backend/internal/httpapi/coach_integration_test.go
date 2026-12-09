@@ -308,7 +308,7 @@ func TestCoachRecipeCard(t *testing.T) {
 	noLanguage["language"] = " "
 	model.script = []coach.Message{
 		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": "Chicken Breast, cooked"}),
-		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15,
+		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15, "language": "English",
 			"ingredients": []any{map[string]any{"foodId": oats["id"], "grams": 80}, map[string]any{"foodId": chicken["id"], "grams": 150}},
 			"steps":       []string{"Cook the oats.", "Slice the chicken on top."}}),
 		{Role: "assistant", Content: "A filling dinner that fits your day."},
