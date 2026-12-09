@@ -105,7 +105,8 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 			f.ID, f.Name, n.CaloriesKcal, n.ProteinG, n.CarbsG, n.FatG)
 	}
 	if shown == 0 {
-		return fmt.Sprintf("No foods found for %q. Try fewer or other English words.", in.Query)
+		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
+		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query)
 	}
 	return b.String()
 }
