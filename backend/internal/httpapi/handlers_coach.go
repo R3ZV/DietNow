@@ -87,9 +87,9 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 	msgs := make([]coach.Message, 1, len(history)+2) // [0] is the system message, set below
 	var cards []string
 	for _, m := range history {
-		var r *models.Recipe // stays nil for answers without a card (no column or JSON null)
-		if json.Unmarshal(m.Recipe, &r) == nil && r != nil {
-			cards = append(cards, recipeNote(*r))
+		var card *models.Recipe // stays nil for answers without a card (no column or JSON null)
+		if json.Unmarshal(m.Recipe, &card) == nil && card != nil {
+			cards = append(cards, recipeNote(*card))
 		}
 		msgs = append(msgs, coach.Message{Role: m.Role, Content: m.Content})
 	}
