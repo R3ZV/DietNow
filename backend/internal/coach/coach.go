@@ -1,0 +1,48 @@
+// Package coach talks to the language model behind the Coach chat (US-14).
+//
+// Token budget. Every request is billed per token, in and out, so the
+// conversation sent to the model is kept small on purpose:
+//
+//   - SystemPrompt is short and in English (fewer tokens than Romanian); the
+//     model still answers in the user's language.
+//   - The user's day goes in as one line of text (see httpapi.dayContext), not
+//     as JSON: same facts, a fraction of the tokens.
+//   - Only the last HistoryLimit messages are re-sent. Older ones stay in the
+//     database for the chat screen, but the model no longer sees them.
+//   - A user message is capped at MaxMessageChars and a reply at
+//     MaxReplyTokens, so one exchange costs at most a few thousand tokens.
+//   - DailyLimit caps how many questions one user can ask per day.
+//
+// OpenAI caches prompts automatically only from 1024 tokens up; ours stay
+// below that, so no caching setup is needed.
+package coach
+
+import "context"
+
+// Limits of one conversation. See the package comment for why.
+const (
+	HistoryLimit    = 10
+	MaxMessageChars = 1000
+	MaxReplyTokens  = 400
+	DailyLimit      = 50
+)
+
+// SystemPrompt tells the model who it is and how to answer. The day's numbers
+// are appended after it on every request.
+const SystemPrompt = `You are DietNow Coach, a nutrition assistant.
+Use the user's day below; keep suggestions within the remaining calories and macros.
+Answer in the user's language. Plain text, no markdown.
+Be brief: at most 120 words, unless asked for a recipe. A recipe lists ingredients with grams, short steps, and estimated kcal, protein, carbs and fat.
+For medical conditions, recommend a professional.`
+
+// Message is one turn of the conversation.
+type Message struct {
+	Role    string `json:"role"` // "system", "user" or "assistant"
+	Content string `json:"content"`
+}
+
+// Model streams a reply to a conversation: onDelta gets each piece of text as
+// it arrives, and the full reply is returned at the end. Tests use a fake.
+type Model interface {
+	Stream(ctx context.Context, messages []Message, onDelta func(string) error) (string, error)
+}
