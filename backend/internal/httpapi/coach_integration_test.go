@@ -432,7 +432,10 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
 			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
-			"show_recipe", recipeArgs("Too big", oats, 2000, "lunch"), // 7780 kcal, far over what is left
+			// validProfile's target is 3035 kcal: a lunch may hold 30% over a third of it, 1315 kcal.
+			"show_recipe", recipeArgs("Big lunch", oats, 400, "lunch"), // 1556 kcal
+			"show_recipe", map[string]any{"name": "Twice", "mealType": "lunch", "minutes": 5, "steps": []string{"Mix."},
+				"ingredients": []any{map[string]any{"foodId": oats, "grams": 50}, map[string]any{"foodId": oats, "grams": 10}}},
 			"show_recipe", recipeArgs("Brunch", oats, 80, "brunch"),
 			"show_recipe", map[string]any{"name": "Broken"},
 			"order_pizza", map[string]any{},
@@ -460,17 +463,17 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		}
 	}
 	results := toolResults(model.calls[2])[4:] // after the four search results
-	if len(results) != 10 {
+	if len(results) != 11 {
 		t.Fatalf("every call needs a result: %q", results)
 	}
 	// Only foods this question's searches returned may go on the card: the
 	// model invents ids otherwise.
-	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "kcal are left today", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1315 kcal", "listed twice", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
 	}
-	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[8], "language") {
+	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[9], "language") {
 		t.Errorf("errors must ask for a retry and success must remind the reply language: %q", results)
 	}
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
