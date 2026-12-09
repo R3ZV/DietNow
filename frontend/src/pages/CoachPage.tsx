@@ -19,6 +19,11 @@ const quickPrompts = [
 /** Same limit as the backend (coach.MaxMessageChars). */
 const MAX_CHARS = 1000;
 
+// The model sometimes writes **bold** although the prompt asks for plain text.
+// Stripping the whole text on every render also catches a "**" split across
+// two streamed pieces, and cleans answers saved earlier.
+const withoutBold = (text: string) => text.replace(/\*\*/g, '');
+
 /**
  * The Coach tab (US-14, mock section 6): a chat with the AI nutrition assistant.
  * The conversation is loaded from the server, so it is still there after leaving
@@ -97,7 +102,7 @@ export function CoachPage() {
         )}
         {bubbles.map((bubble, i) => (
           <p key={i} className={bubble.role === 'user' ? 'msg user' : 'msg ai'}>
-            {bubble.content || '…'}
+            {(bubble.role === 'assistant' ? withoutBold(bubble.content) : bubble.content) || '…'}
           </p>
         ))}
         <div ref={end} />
