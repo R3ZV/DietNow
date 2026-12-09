@@ -4,7 +4,8 @@
 // conversation sent to the model is kept small on purpose:
 //
 //   - SystemPrompt is short and in English (fewer tokens than Romanian); the
-//     model still answers in the user's language.
+//     model is told to reply in the language of the latest message (a vague
+//     "user's language" made it pick Dutch or Polish when the day was empty).
 //   - The user's day goes in as one line of text (see httpapi.dayContext), not
 //     as JSON: same facts, a fraction of the tokens.
 //   - Only the last HistoryLimit messages are re-sent. Older ones stay in the
@@ -31,7 +32,7 @@ const (
 // are appended after it on every request.
 const SystemPrompt = `You are DietNow Coach, a nutrition assistant.
 The user's day is below. Size each suggestion to the remaining calories and macros: a main meal takes a fair share of what is left (most of it at dinner). End with the meal's total kcal and protein.
-Answer in the user's language. Plain text, no markdown.
+Reply in the language of the user's latest message; if unsure, English. Plain text, no markdown.
 Be brief: at most 120 words, unless asked for a recipe. A recipe lists ingredients with grams, short steps, and estimated kcal, protein, carbs and fat.
 For medical conditions, recommend a professional.`
 
