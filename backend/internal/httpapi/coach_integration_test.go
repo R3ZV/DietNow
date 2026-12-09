@@ -9,42 +9,84 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dietnow/backend/internal/coach"
 	"github.com/dietnow/backend/internal/httpapi"
 	"github.com/dietnow/backend/internal/models"
 )
 
-// fakeModel replies with a fixed text, word by word, and records every
-// conversation it was sent.
+// fakeModel plays its script of replies in order, then answers with reply
+// (or fails with err). Text is streamed word by word. It records every
+// conversation and tool list it was sent.
 type fakeModel struct {
-	reply string
-	err   error
-	calls [][]coach.Message
+	script []coach.Message
+	reply  string
+	err    error
+	calls  [][]coach.Message
+	tools  [][]coach.Tool
 }
 
-func (f *fakeModel) Stream(_ context.Context, msgs []coach.Message, _ []coach.Tool, onDelta func(string) error) (coach.Message, error) {
-	f.calls = append(f.calls, msgs)
-	if f.err != nil {
+func (f *fakeModel) Stream(_ context.Context, msgs []coach.Message, tools []coach.Tool, onDelta func(string) error) (coach.Message, error) {
+	f.calls = append(f.calls, append([]coach.Message(nil), msgs...))
+	f.tools = append(f.tools, tools)
+	next := coach.Message{Role: "assistant", Content: f.reply}
+	switch {
+	case len(f.script) > 0:
+		next, f.script = f.script[0], f.script[1:]
+	case f.err != nil:
 		return coach.Message{}, f.err
 	}
-	for _, word := range strings.SplitAfter(f.reply, " ") {
-		if err := onDelta(word); err != nil {
-			return coach.Message{}, err
+	if next.Content != "" {
+		for _, word := range strings.SplitAfter(next.Content, " ") {
+			if err := onDelta(word); err != nil {
+				return coach.Message{}, err
+			}
 		}
 	}
-	return coach.Message{Role: "assistant", Content: f.reply}, nil
+	return next, nil
 }
 
 func withCoach(m coach.Model) func(*httpapi.Deps) {
 	return func(d *httpapi.Deps) { d.Coach = m }
 }
 
-// ask posts a question and returns the status and the raw streamed body.
-func (c *client) ask(message string) (int, string) {
+// calls builds an assistant reply asking for tools; each pair is name, args.
+func calls(nameArgs ...any) coach.Message {
+	m := coach.Message{Role: "assistant"}
+	for i := 0; i+1 < len(nameArgs); i += 2 {
+		args, _ := json.Marshal(nameArgs[i+1])
+		m.ToolCalls = append(m.ToolCalls, coach.NewToolCall(fmt.Sprintf("call_%d", i), nameArgs[i].(string), string(args)))
+	}
+	return m
+}
+
+// toolResults returns the tool messages of one request, in order.
+func toolResults(sent []coach.Message) []string {
+	var out []string
+	for _, m := range sent {
+		if m.Role == "tool" {
+			out = append(out, m.Content)
+		}
+	}
+	return out
+}
+
+// answer is a streamed Coach reply: the text events joined, the saved message
+// from the final "done" event, and the "error" event if one came.
+type answer struct {
+	status int
+	text   string
+	done   map[string]any
+	err    string
+}
+
+// ask posts a question and reads the NDJSON stream of events.
+func (c *client) ask(message string) answer {
 	c.e.t.Helper()
 	b, _ := json.Marshal(map[string]string{"message": message})
 	res, err := c.http.Post(c.e.srv.URL+"/api/coach/messages", "application/json", bytes.NewReader(b))
@@ -52,8 +94,38 @@ func (c *client) ask(message string) (int, string) {
 		c.e.t.Fatal(err)
 	}
 	defer res.Body.Close()
-	text, _ := io.ReadAll(res.Body)
-	return res.StatusCode, string(text)
+	out := answer{status: res.StatusCode}
+	if res.StatusCode != http.StatusOK {
+		return out
+	}
+	if ct := res.Header.Get("Content-Type"); ct != "application/x-ndjson" {
+		c.e.t.Fatalf("content type %q", ct)
+	}
+	dec := json.NewDecoder(res.Body)
+	var text strings.Builder
+	for {
+		var ev struct {
+			Text  *string        `json:"text"`
+			Done  map[string]any `json:"done"`
+			Error string         `json:"error"`
+		}
+		if err := dec.Decode(&ev); err == io.EOF {
+			break
+		} else if err != nil {
+			c.e.t.Fatalf("bad event: %v", err)
+		}
+		if ev.Text != nil {
+			text.WriteString(*ev.Text)
+		}
+		if ev.Done != nil {
+			out.done = ev.Done
+		}
+		if ev.Error != "" {
+			out.err = ev.Error
+		}
+	}
+	out.text = text.String()
+	return out
 }
 
 func (c *client) history() []any {
@@ -82,8 +154,8 @@ func TestCoachIsOffWithoutAKey(t *testing.T) {
 	e := setup(t)
 	c := e.newClient()
 	c.register(e.uniqueEmail("coach-off"))
-	if status, _ := c.ask("hi"); status != http.StatusServiceUnavailable {
-		t.Fatalf("status %d, want 503 when OPENAI_API_KEY is not set", status)
+	if a := c.ask("hi"); a.status != http.StatusServiceUnavailable {
+		t.Fatalf("status %d, want 503 when OPENAI_API_KEY is not set", a.status)
 	}
 }
 
@@ -91,8 +163,8 @@ func TestCoachConversation(t *testing.T) {
 	model := &fakeModel{reply: "Try grilled chicken with rice."}
 	e := setup(t, withCoach(model))
 	alice, bob := e.newClient(), e.newClient()
-	if status, _ := alice.ask("hi"); status != http.StatusUnauthorized {
-		t.Fatalf("status %d, want 401 without a session", status)
+	if a := alice.ask("hi"); a.status != http.StatusUnauthorized {
+		t.Fatalf("status %d, want 401 without a session", a.status)
 	}
 	alice.register(e.uniqueEmail("coach-a"))
 	bob.register(e.uniqueEmail("coach-b"))
@@ -106,17 +178,20 @@ func TestCoachConversation(t *testing.T) {
 	left := num(alice.summary(today), "remaining", "caloriesKcal")
 
 	for _, bad := range []string{"", "   ", strings.Repeat("a", coach.MaxMessageChars+1)} {
-		if status, _ := alice.ask(bad); status != http.StatusBadRequest {
-			t.Errorf("message of %d chars: status %d, want 400", len(bad), status)
+		if a := alice.ask(bad); a.status != http.StatusBadRequest {
+			t.Errorf("message of %d chars: status %d, want 400", len(bad), a.status)
 		}
 	}
 	if len(model.calls) != 0 {
 		t.Fatal("invalid messages must not reach the model")
 	}
 
-	status, text := alice.ask("What should I eat tonight?")
-	if status != http.StatusOK || text != model.reply {
-		t.Fatalf("status %d, text %q", status, text)
+	a := alice.ask("What should I eat tonight?")
+	if a.status != http.StatusOK || a.text != model.reply || a.err != "" {
+		t.Fatalf("answer %+v", a)
+	}
+	if a.done["role"] != "assistant" || a.done["content"] != model.reply || a.done["id"] == nil {
+		t.Fatalf("the done event must carry the saved answer: %v", a.done)
 	}
 	sent := model.calls[0]
 	system := sent[0]
@@ -170,8 +245,8 @@ func TestCoachDailyLimit(t *testing.T) {
 	id := c.register(e.uniqueEmail("coach-limit"))
 	e.seedChat(id, 2*coach.DailyLimit) // DailyLimit questions, each with its answer
 
-	if status, _ := c.ask("one more"); status != http.StatusTooManyRequests {
-		t.Fatalf("status %d, want 429 after %d questions", status, coach.DailyLimit)
+	if a := c.ask("one more"); a.status != http.StatusTooManyRequests {
+		t.Fatalf("status %d, want 429 after %d questions", a.status, coach.DailyLimit)
 	}
 	if len(model.calls) != 0 {
 		t.Fatal("a refused question must not reach the model")
@@ -183,10 +258,188 @@ func TestCoachModelFailureSavesNothing(t *testing.T) {
 	c := e.newClient()
 	c.register(e.uniqueEmail("coach-fail"))
 
-	if status, _ := c.ask("hi"); status != http.StatusBadGateway {
-		t.Fatalf("status %d, want 502", status)
+	if a := c.ask("hi"); a.status != http.StatusBadGateway {
+		t.Fatalf("status %d, want 502", a.status)
 	}
 	if len(c.history()) != 0 {
 		t.Fatal("a failed exchange must not be saved")
+	}
+}
+
+// recipeArgs is a show_recipe call for one food.
+func recipeArgs(name string, foodID any, grams float64, meal string) map[string]any {
+	return map[string]any{"name": name, "mealType": meal, "minutes": 10,
+		"ingredients": []any{map[string]any{"foodId": foodID, "grams": grams}},
+		"steps":       []string{"Cook it."}}
+}
+
+func TestCoachFailureMidAnswerSavesNothing(t *testing.T) {
+	checking := calls("search_foods", map[string]any{"query": "oats"})
+	checking.Content = "Let me check. "
+	e := setup(t, withCoach(&fakeModel{script: []coach.Message{checking}, err: errors.New("openai down")}))
+	c := e.newClient()
+	c.register(e.uniqueEmail("coach-midfail"))
+
+	a := c.ask("hi")
+	if a.status != http.StatusOK || a.text != "Let me check. " || a.err == "" || a.done != nil {
+		t.Fatalf("a failure after the first words must end the stream with an error event: %+v", a)
+	}
+	if len(c.history()) != 0 {
+		t.Fatal("a failed exchange must not be saved")
+	}
+}
+
+func TestCoachRecipeCard(t *testing.T) {
+	model := &fakeModel{}
+	e := setup(t, withCoach(model))
+	alice, bob := e.newClient(), e.newClient()
+	alice.register(e.uniqueEmail("recipe-a"))
+	bob.register(e.uniqueEmail("recipe-b"))
+	res, body := alice.do("PUT", "/api/profile", validProfile())
+	expectStatus(t, res, http.StatusOK, body)
+
+	oats, chicken := alice.catalogFood("Rolled Oats"), alice.catalogFood("Chicken Breast, cooked")
+	kcal := num(oats, "nutrition", "caloriesKcal")*0.8 + num(chicken, "nutrition", "caloriesKcal")*1.5
+	model.script = []coach.Message{
+		calls("search_foods", map[string]any{"query": "oats"}),
+		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15,
+			"ingredients": []any{map[string]any{"foodId": oats["id"], "grams": 80}, map[string]any{"foodId": chicken["id"], "grams": 150}},
+			"steps":       []string{"Cook the oats.", "Slice the chicken on top."}}),
+		{Role: "assistant", Content: "A filling dinner that fits your day."},
+	}
+	a := alice.ask("Dinner idea?")
+	if a.status != http.StatusOK || a.err != "" || a.text != "A filling dinner that fits your day." {
+		t.Fatalf("answer %+v", a)
+	}
+
+	var offered []string
+	for _, tool := range model.tools[0] {
+		offered = append(offered, tool.Name)
+	}
+	if strings.Join(offered, ",") != "search_foods,show_recipe" {
+		t.Fatalf("tools offered: %v", offered)
+	}
+	if found := toolResults(model.calls[1]); len(found) != 1 || !strings.Contains(found[0], fmt.Sprintf("id %.0f: Rolled Oats", oats["id"])) {
+		t.Fatalf("search_foods must list matching foods with their ids: %q", found)
+	}
+	if shown := toolResults(model.calls[2]); len(shown) != 2 || !strings.Contains(shown[1], fmt.Sprintf("%.0f kcal", kcal)) {
+		t.Fatalf("show_recipe must report the totals the app computed: %q", shown)
+	}
+
+	// The card: computed by the server from the catalog, not taken from the model.
+	recipe, _ := a.done["recipe"].(map[string]any)
+	ingredients, _ := recipe["ingredients"].([]any)
+	if recipe["name"] != "Oat and chicken bowl" || recipe["mealType"] != "dinner" || recipe["minutes"] != float64(15) ||
+		len(ingredients) != 2 || len(recipe["steps"].([]any)) != 2 || a.done["savedAt"] != nil {
+		t.Fatalf("recipe card: %v", a.done)
+	}
+	if first := ingredients[0].(map[string]any); first["name"] != "Rolled Oats" || first["grams"] != float64(80) {
+		t.Errorf("ingredient: %v", first)
+	}
+	if got := num(recipe, "total", "caloriesKcal"); math.Abs(got-kcal) > 0.2 {
+		t.Errorf("total %.1f kcal, want %.1f", got, kcal)
+	}
+	stored := alice.history()
+	if stored[1].(map[string]any)["recipe"] == nil {
+		t.Fatal("the recipe must be stored with the answer")
+	}
+
+	// A follow-up question sees what the card held, in a short note.
+	model.reply = "Sure."
+	alice.ask("Make it without chicken")
+	last := model.calls[len(model.calls)-1]
+	if note := last[2].Content; !strings.Contains(note, "Oat and chicken bowl") || !strings.Contains(note, "Rolled Oats 80 g") {
+		t.Fatalf("history must summarize the recipe card: %q", note)
+	}
+
+	// Add to today: every ingredient lands in the recipe's meal, today.
+	msgID := fmt.Sprintf("%.0f", a.done["id"])
+	questionID := fmt.Sprintf("%.0f", stored[0].(map[string]any)["id"])
+	res, body = alice.do("GET", "/api/daily-summary", nil)
+	expectStatus(t, res, http.StatusOK, body)
+	today := body["date"].(string)
+	before := mealSubtotal(body, "dinner")
+	res, body = alice.do("POST", "/api/coach/messages/"+msgID+"/log", nil)
+	expectStatus(t, res, http.StatusCreated, body)
+	if entries := body["entries"].([]any); len(entries) != 2 {
+		t.Fatalf("logged %v", entries)
+	}
+	if added := mealSubtotal(alice.summary(today), "dinner") - before; math.Abs(added-kcal) > 0.2 {
+		t.Errorf("dinner grew by %.1f kcal, want %.1f", added, kcal)
+	}
+	for _, path := range []string{"/api/coach/messages/" + questionID + "/log", "/api/coach/messages/x/log"} {
+		res, body = alice.do("POST", path, nil)
+		expectStatus(t, res, http.StatusNotFound, body)
+	}
+	res, body = bob.do("POST", "/api/coach/messages/"+msgID+"/log", nil)
+	expectStatus(t, res, http.StatusNotFound, body)
+
+	// Save, list in Favorites, unsave. Only the owner, only answers with a recipe.
+	saved := func(c *client) []any {
+		res, body := c.do("GET", "/api/coach/saved", nil)
+		expectStatus(t, res, http.StatusOK, body)
+		return body["messages"].([]any)
+	}
+	res, body = bob.do("PUT", "/api/coach/messages/"+msgID+"/saved", nil)
+	expectStatus(t, res, http.StatusNotFound, body)
+	res, body = alice.do("PUT", "/api/coach/messages/"+questionID+"/saved", nil)
+	expectStatus(t, res, http.StatusNotFound, body)
+	res, body = alice.do("PUT", "/api/coach/messages/"+msgID+"/saved", nil)
+	expectStatus(t, res, http.StatusNoContent, body)
+	if list := saved(alice); len(list) != 1 || list[0].(map[string]any)["savedAt"] == nil ||
+		list[0].(map[string]any)["recipe"].(map[string]any)["name"] != "Oat and chicken bowl" {
+		t.Fatalf("saved: %v", list)
+	}
+	if len(saved(bob)) != 0 {
+		t.Fatal("bob must not see alice's saved recipes")
+	}
+	res, body = alice.do("DELETE", "/api/coach/messages/"+msgID+"/saved", nil)
+	expectStatus(t, res, http.StatusNoContent, body)
+	if len(saved(alice)) != 0 {
+		t.Fatal("unsaved recipe still listed")
+	}
+}
+
+func TestCoachChecksToolCalls(t *testing.T) {
+	model := &fakeModel{}
+	e := setup(t, withCoach(model))
+	alice, bob := e.newClient(), e.newClient()
+	alice.register(e.uniqueEmail("tools-a"))
+	bobID := bob.register(e.uniqueEmail("tools-b"))
+	secret := models.Food{Name: fmt.Sprintf("Bob secret %d", time.Now().UnixNano()), OwnerUserID: &bobID,
+		Nutrition: models.Macros{CaloriesKcal: 100}}
+	if err := e.db.Create(&secret).Error; err != nil {
+		t.Fatal(err)
+	}
+	oats := alice.catalogFood("Rolled Oats")["id"]
+
+	model.script = []coach.Message{
+		calls(
+			"show_recipe", recipeArgs("Ghost", 999999999, 80, "lunch"),
+			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
+			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
+			"show_recipe", recipeArgs("Brunch", oats, 80, "brunch"),
+			"show_recipe", map[string]any{"name": "Broken"},
+			"order_pizza", map[string]any{},
+			"show_recipe", recipeArgs("Oats", oats, 80, "lunch"),
+			"show_recipe", recipeArgs("Second", oats, 80, "lunch"),
+		),
+		{Role: "assistant", Content: "Here you go."},
+	}
+	a := alice.ask("Lunch?")
+	if a.status != http.StatusOK || a.err != "" {
+		t.Fatalf("answer %+v", a)
+	}
+	results := toolResults(model.calls[1])
+	if len(results) != 8 {
+		t.Fatalf("every call needs a result: %q", results)
+	}
+	for i, want := range []string{"food 999999999 not found", "not found", "grams", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
+		if !strings.Contains(results[i], want) {
+			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
+		}
+	}
+	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
+		t.Fatalf("only the valid recipe may reach the card: %v", a.done)
 	}
 }
