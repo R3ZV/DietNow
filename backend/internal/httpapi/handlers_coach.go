@@ -122,6 +122,9 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 	}
 
 	turn := &coachTurn{s: s, userID: user.ID}
+	if day.Remaining != nil {
+		turn.kcalLeft = day.Remaining.CaloriesKcal
+	}
 	text, err := coach.Run(ctx, s.coach, msgs, coachTools, turn.run, func(piece string) error {
 		return send(map[string]string{"text": piece})
 	})

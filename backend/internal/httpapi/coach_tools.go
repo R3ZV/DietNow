@@ -49,8 +49,11 @@ const foodSearchLimit = 8
 type coachTurn struct {
 	s      *server
 	userID uint
-	found  map[uint]models.Food
-	recipe *models.Recipe
+	// kcalLeft is what is left of today's calories. Zero or less turns the
+	// size check off: no targets yet, or the day is already over them.
+	kcalLeft float64
+	found    map[uint]models.Food
+	recipe   *models.Recipe
 }
 
 // run executes one tool call and returns its result for the model.
@@ -180,6 +183,11 @@ func (t *coachTurn) showRecipe(args string) string {
 		total.add(nutrition.Scale(food.Nutrition, item.Grams))
 	}
 	recipe.Total = models.NutritionSnapshot(total.rounded())
+	// 10% slack: portions in round grams rarely land exactly on the budget.
+	if t.kcalLeft > 0 && recipe.Total.CaloriesKcal > t.kcalLeft*1.1 {
+		return fmt.Sprintf("Error: this recipe is %.0f kcal, but only %.0f kcal are left today; use smaller portions.",
+			recipe.Total.CaloriesKcal, t.kcalLeft)
+	}
 	t.recipe = &recipe
 	// The model writes its text after this, so it quotes our numbers, not its own guess.
 	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. Now reply in the language of the user's latest message.",
