@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { askCoach, getCoachMessages } from '../api/coach';
+import { ApiError, errorMessage } from '../api/client';
+import './CoachPage.css';
+
+interface Bubble {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+/** The quick prompts under the chat (mock section 6): label shown, prompt sent. */
+const quickPrompts = [
+  ['Recipe from my fridge', 'Help me cook a recipe from what I have in my fridge.'],
+  ['High-protein breakfast', 'Suggest a high-protein breakfast that fits my day.'],
+  ['What am I missing?', 'What is my eating missing today?'],
+] as const;
+
+/** Same limit as the backend (coach.MaxMessageChars). */
+const MAX_CHARS = 1000;
+
+/**
+ * The Coach tab (US-14, mock section 6): a chat with the AI nutrition assistant.
+ * The conversation is loaded from the server, so it is still there after leaving
+ * the tab; answers appear word by word while the model writes them.
+ */
+export function CoachPage() {
+  const navigate = useNavigate();
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [draft, setDraft] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getCoachMessages()
+      .then(({ messages }) => {
+        if (!cancelled) setBubbles(messages);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 401) navigate('/login', { replace: true });
+        else setError(errorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigate]);
+
+  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [bubbles]);
+
+  async function send(question: string) {
+    const text = question.trim();
+    if (!text || pending) return;
+    setPending(true);
+    setError(null);
+    setDraft('');
+    setBubbles((all) => [...all, { role: 'user', content: text }, { role: 'assistant', content: '' }]);
+    try {
+      await askCoach(text, (piece) =>
+        setBubbles((all) => [...all.slice(0, -1), { role: 'assistant', content: all[all.length - 1].content + piece }]),
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        navigate('/login', { replace: true });
+        return;
+      }
+      // Nothing was saved, so drop the exchange and give the question back.
+      setBubbles((all) => all.slice(0, -2));
+      setDraft(text);
+      setError(errorMessage(err));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void send(draft);
+  }
+
+  return (
+    <section className="coach">
+      <header className="coach-head">
+        <h1>Coach</h1>
+        <span className="muted">AI nutrition assistant</span>
+      </header>
+
+      <div className="chat" role="log" aria-label="Conversation">
+        {bubbles.length === 0 && !error && (
+          <p className="muted">Ask about meals, recipes, or what still fits your day.</p>
+        )}
+        {bubbles.map((bubble, i) => (
+          <p key={i} className={bubble.role === 'user' ? 'msg user' : 'msg ai'}>
+            {bubble.content || '…'}
+          </p>
+        ))}
+        <div ref={end} />
+      </div>
+
+      {error && <p role="alert" className="status-error">{error}</p>}
+
+      <div className="quick-prompts">
+        {quickPrompts.map(([label, prompt]) => (
+          <button key={label} type="button" disabled={pending} onClick={() => void send(prompt)}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <form className="chat-input" onSubmit={submit}>
+        <input
+          aria-label="Message the Coach"
+          placeholder="Ask anything…"
+          value={draft}
+          maxLength={MAX_CHARS}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="submit" aria-label="Send" disabled={pending}>↑</button>
+      </form>
+    </section>
+  );
+}
