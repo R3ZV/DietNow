@@ -272,7 +272,7 @@ func TestCoachModelFailureSavesNothing(t *testing.T) {
 
 // recipeArgs is a show_recipe call for one food.
 func recipeArgs(name string, foodID any, grams float64, meal string) map[string]any {
-	return map[string]any{"name": name, "mealType": meal, "minutes": 10,
+	return map[string]any{"name": name, "mealType": meal, "minutes": 10, "language": "Romanian",
 		"ingredients": []any{map[string]any{"foodId": foodID, "grams": grams}},
 		"steps":       []string{"Cook it."}}
 }
@@ -304,6 +304,8 @@ func TestCoachRecipeCard(t *testing.T) {
 
 	oats, chicken := alice.catalogFood("Rolled Oats"), alice.catalogFood("Chicken Breast, cooked")
 	kcal := num(oats, "nutrition", "caloriesKcal")*0.8 + num(chicken, "nutrition", "caloriesKcal")*1.5
+	noLanguage := recipeArgs("No language", oats, 80, "lunch")
+	noLanguage["language"] = " "
 	model.script = []coach.Message{
 		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": "Chicken Breast, cooked"}),
 		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15,
@@ -424,6 +426,8 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	oats := alice.catalogFood("Rolled Oats")["id"]
 	chicken := alice.catalogFood("Chicken Breast, cooked")["id"]
 
+	noLanguage := recipeArgs("No language", oats, 80, "lunch")
+	noLanguage["language"] = " "
 	model.script = []coach.Message{
 		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": " "},
 			"search_foods", map[string]any{"query": "zzqx"}, "search_foods", map[string]any{"query": "oats rolled"}),
@@ -434,9 +438,10 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
 			// validProfile's target is 3035 kcal: a lunch may hold 30% over a third of it, 1315 kcal.
 			"show_recipe", recipeArgs("Big lunch", oats, 400, "lunch"), // 1556 kcal
-			"show_recipe", map[string]any{"name": "Twice", "mealType": "lunch", "minutes": 5, "steps": []string{"Mix."},
+			"show_recipe", map[string]any{"name": "Twice", "mealType": "lunch", "minutes": 5, "language": "Romanian", "steps": []string{"Mix."},
 				"ingredients": []any{map[string]any{"foodId": oats, "grams": 50}, map[string]any{"foodId": oats, "grams": 10}}},
 			"show_recipe", recipeArgs("Brunch", oats, 80, "brunch"),
+			"show_recipe", noLanguage,
 			"show_recipe", map[string]any{"name": "Broken"},
 			"order_pizza", map[string]any{},
 			"show_recipe", recipeArgs("Oats", oats, 80, "lunch"),
@@ -463,12 +468,12 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		}
 	}
 	results := toolResults(model.calls[2])[4:] // after the four search results
-	if len(results) != 11 {
+	if len(results) != 12 {
 		t.Fatalf("every call needs a result: %q", results)
 	}
 	// Only foods this question's searches returned may go on the card: the
 	// model invents ids otherwise.
-	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1315 kcal", "listed twice", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1315 kcal", "listed twice", "mealType", "language", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
@@ -476,15 +481,11 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	if !strings.Contains(results[0], "call show_recipe again.") {
 		t.Errorf("errors must ask for a retry: %q", results[0])
 	}
-	if !strings.Contains(results[9], "do not list") {
-		t.Errorf("success must say the card already lists the ingredients: %q", results[9])
-	}
-	// The model wrote in Spanish or German to English questions; the text
-	// comes right after show_recipe, so its result quotes the question.
-	for _, i := range []int{0, 9} {
-		if !strings.Contains(results[i], `language of the user's message: "Ce mănânc la prânz?"`) {
-			t.Errorf("result %d must quote the question for the reply language: %q", i, results[i])
-		}
+	// The text comes right after this result. Told "reply in the language of
+	// the user's message", the model answered English questions in Dutch;
+	// naming the language it gave keeps it.
+	if !strings.Contains(results[10], "do not list") || !strings.HasSuffix(results[10], "Reply in Romanian.") {
+		t.Errorf("success must say the card lists the ingredients, then name the reply language: %q", results[10])
 	}
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
 		t.Fatalf("only the valid recipe may reach the card: %v", a.done)
