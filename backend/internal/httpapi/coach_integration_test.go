@@ -199,7 +199,7 @@ func TestCoachConversation(t *testing.T) {
 	if system.Role != "system" || !strings.HasPrefix(system.Content, coach.SystemPrompt) {
 		t.Fatalf("first message must be the system prompt: %+v", system)
 	}
-	for _, fact := range []string{today, fmt.Sprintf("Daily target %.0f kcal", target), fmt.Sprintf("%.0f kcal", left), "breakfast: Rolled Oats 80 g"} {
+	for _, fact := range []string{today, fmt.Sprintf("Daily target %.0f kcal: a main meal about %.0f kcal, a snack about %.0f kcal", target, target/3, target/10), fmt.Sprintf("%.0f kcal", left), "breakfast: Rolled Oats 80 g"} {
 		if !strings.Contains(system.Content, fact) {
 			t.Errorf("day context %q is missing %q", system.Content, fact)
 		}
