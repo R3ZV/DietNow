@@ -1,10 +1,11 @@
 /* Coach chat (mock section 6), ported from design/mockups styles.css. */
-.coach { display: flex; flex-direction: column; min-height: 100%; }
+/* Messenger layout: only the conversation scrolls; prompts and input stay at the bottom. */
+.coach { display: flex; flex-direction: column; height: 100%; }
 .coach-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0 1rem; }
 .coach-head h1 { margin: 0; font-size: 1.6rem; }
 .coach-head span { font-size: 0.85rem; }
 
-.chat { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
+.chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
 .msg { max-width: 88%; margin: 0; padding: 0.75rem 0.95rem; border-radius: 16px; font-size: 0.9rem; line-height: 1.45; white-space: pre-wrap; }
 .msg.user { align-self: flex-end; background: var(--accent); color: #0a1c10; font-weight: 600; }
 .msg.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
@@ -20,7 +21,6 @@
   font-weight: 600;
 }
 
-/* Sticks to the bottom of the scrolling page, like a messenger input. */
-.chat-input { position: sticky; bottom: 0; display: flex; gap: 0.5rem; margin-top: auto; padding: 0.9rem 0 0.5rem; background: var(--bg); }
+.chat-input { display: flex; gap: 0.5rem; padding: 0.75rem 0 0; }
 .app-main .chat-input input { flex: 1; padding: 0.7rem 0.95rem; border-radius: 999px; background: var(--surface); }
 .app-main .chat-input button { border: none; border-radius: 999px; padding: 0.7rem 1rem; background: var(--accent); color: #0a1c10; font-weight: 700; }
