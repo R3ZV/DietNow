@@ -49,11 +49,11 @@ const foodSearchLimit = 8
 type coachTurn struct {
 	s      *server
 	userID uint
-	// kcalLeft is what is left of today's calories. Zero or less turns the
-	// size check off: no targets yet, or the day is already over them.
-	kcalLeft float64
-	found    map[uint]models.Food
-	recipe   *models.Recipe
+	// Today's calorie target and what is left of it; a zero target (no
+	// profile yet) turns the size check off.
+	kcalTarget, kcalLeft float64
+	found                map[uint]models.Food
+	recipe               *models.Recipe
 }
 
 // run executes one tool call and returns its result for the model.
@@ -171,7 +171,12 @@ func (t *coachTurn) showRecipe(args string) string {
 
 	recipe := models.Recipe{Name: name, MealType: in.MealType, Minutes: in.Minutes, Steps: in.Steps}
 	var total Totals
+	listed := map[uint]bool{}
 	for _, item := range in.Ingredients {
+		if listed[item.FoodID] {
+			return fmt.Sprintf("Error: food %d is listed twice; give each food once, with all its grams.", item.FoodID)
+		}
+		listed[item.FoodID] = true
 		if !nutrition.ValidPortion(item.Grams) {
 			return fmt.Sprintf("Error: grams of food %d must be more than 0 and at most %.0f.", item.FoodID, nutrition.MaxPortionG)
 		}
@@ -183,15 +188,40 @@ func (t *coachTurn) showRecipe(args string) string {
 		total.add(nutrition.Scale(food.Nutrition, item.Grams))
 	}
 	recipe.Total = models.NutritionSnapshot(total.rounded())
-	// 10% slack: portions in round grams rarely land exactly on the budget.
-	if t.kcalLeft > 0 && recipe.Total.CaloriesKcal > t.kcalLeft*1.1 {
-		return fmt.Sprintf("Error: this recipe is %.0f kcal, but only %.0f kcal are left today; use smaller portions.",
-			recipe.Total.CaloriesKcal, t.kcalLeft)
+	if limit := t.kcalLimit(recipe.MealType); limit > 0 && recipe.Total.CaloriesKcal > limit {
+		return fmt.Sprintf("Error: this recipe is %.0f kcal; keep a %s under %.0f kcal (its usual size, and what is left today).",
+			recipe.Total.CaloriesKcal, recipe.MealType, limit)
 	}
 	t.recipe = &recipe
 	// The model writes its text after this, so it quotes our numbers, not its own guess.
 	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. Now reply in the language of the user's latest message.",
 		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG)
+}
+
+// Usual meal sizes, as shares of the daily calorie target. The day context
+// gives them to the model; show_recipe holds the cards to them.
+const (
+	mainMealShare = 1.0 / 3
+	snackShare    = 0.1
+)
+
+// kcalLimit is the most a card for meal may hold, or 0 without targets: 30%
+// over the meal's usual size, and 10% over what is left today (round grams
+// rarely land exactly on a number). The model often sized dinner to all that
+// was left, half the day on an empty one.
+func (t *coachTurn) kcalLimit(meal models.MealType) float64 {
+	if t.kcalTarget <= 0 {
+		return 0
+	}
+	share := mainMealShare
+	if meal == models.MealSnack {
+		share = snackShare
+	}
+	limit := t.kcalTarget * share * 1.3
+	if t.kcalLeft > 0 {
+		limit = min(limit, t.kcalLeft*1.1)
+	}
+	return limit
 }
 
 // recipeNote sums up a stored recipe card in one line for the model, so a

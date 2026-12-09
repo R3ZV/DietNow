@@ -123,7 +123,7 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 
 	turn := &coachTurn{s: s, userID: user.ID}
 	if day.Remaining != nil {
-		turn.kcalLeft = day.Remaining.CaloriesKcal
+		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
 	}
 	text, err := coach.Run(ctx, s.coach, msgs, coachTools, turn.run, func(piece string) error {
 		return send(map[string]string{"text": piece})
@@ -253,6 +253,9 @@ func dayContext(d dailySummary) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Today is %s. ", d.Date)
 	if r := d.Remaining; r != nil {
+		// Meal sizes are worked out here: the model does not divide reliably.
+		t := d.Targets.CaloriesKcal
+		fmt.Fprintf(&b, "Daily target %.0f kcal: a main meal about %.0f kcal, a snack about %.0f kcal. ", t, t*mainMealShare, t*snackShare)
 		fmt.Fprintf(&b, "Remaining today (negative = over target): %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. ",
 			r.CaloriesKcal, r.ProteinG, r.CarbsG, r.FatG)
 	} else {
