@@ -50,21 +50,25 @@ func TestPickFoods(t *testing.T) {
 	found := foods("Flour, rice, white", "Rice, white, long grain", "Brown rice, puffed", "Chicken Breast, cooked",
 		"Restaurant, Chinese, fried rice", "Rice, black")
 	for _, c := range []struct {
-		query string
-		found []models.Food
-		want  string
+		query     string
+		found     []models.Food
+		want      string
+		processed bool
 	}{
 		// The model put rice flour and restaurant fried rice in "chicken and rice".
-		{"rice", found, "[Rice, white, long grain Rice, black]"},
-		{"rice flour", found, "[Flour, rice, white]"},                           // asked for by name
-		{"tortilla", foods("Tortilla, wheat flour"), "[Tortilla, wheat flour]"}, // no plain form: the closest is better than none
-		{"egg whole", foods("Egg, whole, dried", "Egg, whole, raw, frozen, pasteurized"), "[Egg, whole, raw, frozen, pasteurized]"},
-		{"zzqx", found, "[]"},
+		{"rice", found, "[Rice, white, long grain Rice, black]", false},
+		{"rice flour", found, "[Flour, rice, white]", false}, // asked for by name
+		{"egg whole", foods("Egg, whole, dried", "Egg, whole, raw, frozen, pasteurized"), "[Egg, whole, raw, frozen, pasteurized]", false},
+		// No plain form: offered but flagged, so the model can change the dish
+		// (it called quinoa flour "quinoa").
+		{"quinoa", foods("Flour, quinoa", "Quinoa, puffed"), "[Flour, quinoa Quinoa, puffed]", true},
+		{"zzqx", found, "[]", false},
 		{"food", foods("food 1", "food 2", "food 3", "food 4", "food 5", "food 6", "food 7", "food 8", "food 9"),
-			"[food 1 food 2 food 3 food 4 food 5 food 6 food 7 food 8]"}, // at most foodSearchLimit
+			"[food 1 food 2 food 3 food 4 food 5 food 6 food 7 food 8]", false}, // at most foodSearchLimit
 	} {
-		if got := names(pickFoods(c.found, c.query)); got != c.want {
-			t.Errorf("pickFoods(%q) = %s, want %s", c.query, got, c.want)
+		got, processed := pickFoods(c.found, c.query)
+		if names(got) != c.want || processed != c.processed {
+			t.Errorf("pickFoods(%q) = %s, %v; want %s, %v", c.query, names(got), processed, c.want, c.processed)
 		}
 	}
 }
