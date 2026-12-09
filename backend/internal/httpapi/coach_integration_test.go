@@ -26,17 +26,17 @@ type fakeModel struct {
 	calls [][]coach.Message
 }
 
-func (f *fakeModel) Stream(_ context.Context, msgs []coach.Message, onDelta func(string) error) (string, error) {
+func (f *fakeModel) Stream(_ context.Context, msgs []coach.Message, _ []coach.Tool, onDelta func(string) error) (coach.Message, error) {
 	f.calls = append(f.calls, msgs)
 	if f.err != nil {
-		return "", f.err
+		return coach.Message{}, f.err
 	}
 	for _, word := range strings.SplitAfter(f.reply, " ") {
 		if err := onDelta(word); err != nil {
-			return "", err
+			return coach.Message{}, err
 		}
 	}
-	return f.reply, nil
+	return coach.Message{Role: "assistant", Content: f.reply}, nil
 }
 
 func withCoach(m coach.Model) func(*httpapi.Deps) {

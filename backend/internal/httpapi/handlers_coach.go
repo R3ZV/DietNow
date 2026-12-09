@@ -92,7 +92,7 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	started := false
-	reply, err := s.coach.Stream(ctx, msgs, func(text string) error {
+	reply, err := s.coach.Stream(ctx, msgs, nil, func(text string) error {
 		if !started {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 			w.Header().Set("Cache-Control", "no-store")
@@ -114,7 +114,7 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	if err := s.chats.SaveExchange(ctx, user.ID, question, reply); err != nil {
+	if err := s.chats.SaveExchange(ctx, user.ID, question, reply.Content); err != nil {
 		s.log.Error("save coach exchange", "err", err) // the answer was already delivered
 	}
 }
