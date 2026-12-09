@@ -38,7 +38,9 @@ type env struct {
 	cfg auth.Config
 }
 
-func setup(t *testing.T) *env {
+// setup starts the API against the test database; opts adjust its Deps
+// (for example to plug in a fake Coach model).
+func setup(t *testing.T, opts ...func(*httpapi.Deps)) *env {
 	t.Helper()
 	database.LoadDotEnv("../../.env")
 	dbCfg := database.ConfigFromEnv()
@@ -68,13 +70,17 @@ func setup(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(httpapi.NewRouter(httpapi.Deps{
+	deps := httpapi.Deps{
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 		DB:             db,
 		Auth:           svc,
 		Version:        "test",
 		AllowedOrigins: []string{allowedOrig},
-	}))
+	}
+	for _, opt := range opts {
+		opt(&deps)
+	}
+	srv := httptest.NewServer(httpapi.NewRouter(deps))
 	t.Cleanup(srv.Close)
 	return &env{t: t, db: db, srv: srv, cfg: cfg}
 }
