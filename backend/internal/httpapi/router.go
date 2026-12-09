@@ -125,9 +125,13 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("GET /api/weights", s.listWeights, true)
 	route("PUT /api/weights/{date}", s.putWeight, true)
 
-	// Coach chat (US-14).
+	// Coach chat (US-14) and its recipe cards (US-16).
 	route("GET /api/coach/messages", s.listCoachMessages, true)
 	route("POST /api/coach/messages", s.askCoach, true)
+	route("POST /api/coach/messages/{id}/log", s.logCoachRecipe, true)
+	route("PUT /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
+	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
+	route("GET /api/coach/saved", s.listSavedRecipes, true)
 }
 
 type healthResponse struct {

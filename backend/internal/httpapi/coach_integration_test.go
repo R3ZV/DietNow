@@ -216,6 +216,9 @@ func TestCoachConversation(t *testing.T) {
 	if len(got) != 4 || got[0].(map[string]any)["role"] != "user" || got[3].(map[string]any)["content"] != model.reply {
 		t.Fatalf("history: %v", got)
 	}
+	if recipe, has := got[3].(map[string]any)["recipe"]; has {
+		t.Fatalf("an answer without a card must not carry a recipe: %v", recipe)
+	}
 	if len(bob.history()) != 0 {
 		t.Fatal("bob must not see alice's conversation")
 	}
