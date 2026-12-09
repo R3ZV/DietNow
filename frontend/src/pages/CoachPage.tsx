@@ -48,7 +48,11 @@ export function CoachPage() {
     };
   }, [navigate]);
 
-  useEffect(() => end.current?.scrollIntoView({ block: 'end' }), [bubbles]);
+  // Braces matter: Chromium's scrollIntoView returns a Promise, and an effect must
+  // return nothing or a cleanup function.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: 'end' });
+  }, [bubbles]);
 
   async function send(question: string) {
     const text = question.trim();
