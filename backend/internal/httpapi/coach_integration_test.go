@@ -175,7 +175,8 @@ func TestCoachConversation(t *testing.T) {
 	expectStatus(t, res, http.StatusOK, body)
 	today := body["date"].(string)
 	alice.logMeal(today, "breakfast", alice.catalogFood("Rolled Oats")["id"], 80)
-	left := num(alice.summary(today), "remaining", "caloriesKcal")
+	day := alice.summary(today)
+	left, target := num(day, "remaining", "caloriesKcal"), num(day, "targets", "caloriesKcal")
 
 	for _, bad := range []string{"", "   ", strings.Repeat("a", coach.MaxMessageChars+1)} {
 		if a := alice.ask(bad); a.status != http.StatusBadRequest {
@@ -198,7 +199,7 @@ func TestCoachConversation(t *testing.T) {
 	if system.Role != "system" || !strings.HasPrefix(system.Content, coach.SystemPrompt) {
 		t.Fatalf("first message must be the system prompt: %+v", system)
 	}
-	for _, fact := range []string{today, fmt.Sprintf("%.0f kcal", left), "breakfast: Rolled Oats 80 g"} {
+	for _, fact := range []string{today, fmt.Sprintf("Daily target %.0f kcal", target), fmt.Sprintf("%.0f kcal", left), "breakfast: Rolled Oats 80 g"} {
 		if !strings.Contains(system.Content, fact) {
 			t.Errorf("day context %q is missing %q", system.Content, fact)
 		}
