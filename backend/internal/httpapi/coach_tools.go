@@ -8,24 +8,23 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/dietnow/backend/internal/coach"
 	"github.com/dietnow/backend/internal/models"
 	"github.com/dietnow/backend/internal/nutrition"
-	"github.com/dietnow/backend/internal/repository"
 )
 
 // coachTools are offered on every question; the model decides if it needs them.
 var coachTools = []coach.Tool{
 	{
 		Name:        "search_foods",
-		Description: "Search the food database by English name. Returns up to 8 foods with id and nutrition per 100 g.",
+		Description: "Search the USDA food database for one food. Returns up to 8 close matches with id and nutrition per 100 g; they may include other foods with similar words. If none fits, search again with other words.",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["query"],"properties":{
-			"query":{"type":"string","description":"English food name, e.g. chicken breast"}}}`),
+			"query":{"type":"string","description":"one specific food in English, food first then details, e.g. rice white long grain, chicken breast cooked, egg whole (not a group like vegetables)"}}}`),
 	},
 	{
 		Name:        "show_recipe",
@@ -43,10 +42,14 @@ var coachTools = []coach.Tool{
 // Few results keep the tool reply, and so the next request, small.
 const foodSearchLimit = 8
 
-// coachTurn runs the tools for one question and keeps the recipe it showed.
+// coachTurn runs the tools for one question. It remembers the foods its
+// searches returned, since a recipe may only use those: left free, the model
+// invents food ids. Search applies the user's food visibility, so found foods
+// are always ones the user may see.
 type coachTurn struct {
 	s      *server
 	userID uint
+	found  map[uint]models.Food
 	recipe *models.Recipe
 }
 
@@ -56,7 +59,11 @@ func (t *coachTurn) run(ctx context.Context, call coach.ToolCall) string {
 	case "search_foods":
 		return t.searchFoods(ctx, call.Function.Arguments)
 	case "show_recipe":
-		return t.showRecipe(ctx, call.Function.Arguments)
+		out := t.showRecipe(call.Function.Arguments)
+		if t.recipe == nil { // without this nudge the model often gives up and answers without a card
+			out += " Fix it and call show_recipe again."
+		}
+		return out
 	}
 	return "Error: unknown tool " + call.Function.Name
 }
@@ -68,21 +75,57 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 	if err := json.Unmarshal([]byte(args), &in); err != nil || strings.TrimSpace(in.Query) == "" {
 		return "Error: query is required."
 	}
-	foods, err := t.s.foods.Search(ctx, t.userID, in.Query, foodSearchLimit)
+	// The typo-tolerant search always returns its closest foods, related or
+	// not, and the model takes beef for berries. So fetch extra and keep only
+	// names with the queried food in them.
+	foods, err := t.s.foods.Search(ctx, t.userID, in.Query, 3*foodSearchLimit)
 	if err != nil {
 		t.s.log.Error("coach search foods", "err", err)
 		return "Error: the food search failed."
 	}
-	if len(foods) == 0 {
-		return fmt.Sprintf("No foods found for %q. Try a simpler English name.", in.Query)
+	key := foodKey(in.Query)
+	if t.found == nil {
+		t.found = map[uint]models.Food{}
 	}
 	var b strings.Builder
+	shown := 0
 	for _, f := range foods {
+		if shown == foodSearchLimit {
+			break
+		}
+		if !strings.Contains(strings.ToLower(f.Name), key) {
+			continue
+		}
+		shown++
+		t.found[f.ID] = f
 		n := f.Nutrition
 		fmt.Fprintf(&b, "id %d: %s, per 100 g: %.0f kcal, protein %.1f g, carbs %.1f g, fat %.1f g\n",
 			f.ID, f.Name, n.CaloriesKcal, n.ProteinG, n.CarbsG, n.FatG)
 	}
+	if shown == 0 {
+		return fmt.Sprintf("No foods found for %q. Try another English name.", in.Query)
+	}
 	return b.String()
+}
+
+// foodKey is the food a query names: its first word in lower case, without a
+// plural ending ("berries" -> "berr", "tomatoes" -> "tomato", "eggs" -> "egg"),
+// so it matches the singular too.
+func foodKey(query string) string {
+	words := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	if len(words) == 0 {
+		return ""
+	}
+	w := words[0]
+	switch {
+	case strings.HasSuffix(w, "ies"):
+		return strings.TrimSuffix(w, "ies")
+	case strings.HasSuffix(w, "oes"):
+		return strings.TrimSuffix(w, "es")
+	case strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
+		return strings.TrimSuffix(w, "s")
+	}
+	return w
 }
 
 // Recipe card limits: enough for a home meal, small enough for a card.
@@ -92,7 +135,7 @@ const (
 	maxRecipeItems   = 15
 )
 
-func (t *coachTurn) showRecipe(ctx context.Context, args string) string {
+func (t *coachTurn) showRecipe(args string) string {
 	if t.recipe != nil {
 		return "Error: only one recipe per answer, and one is already shown."
 	}
@@ -129,13 +172,9 @@ func (t *coachTurn) showRecipe(ctx context.Context, args string) string {
 		if !nutrition.ValidPortion(item.Grams) {
 			return fmt.Sprintf("Error: grams of food %d must be more than 0 and at most %.0f.", item.FoodID, nutrition.MaxPortionG)
 		}
-		food, err := t.s.foods.GetVisible(ctx, t.userID, item.FoodID)
-		if errors.Is(err, repository.ErrNotFound) {
-			return fmt.Sprintf("Error: food %d not found; use ids from search_foods.", item.FoodID)
-		}
-		if err != nil {
-			t.s.log.Error("coach load food", "err", err)
-			return "Error: could not load the foods."
+		food, ok := t.found[item.FoodID]
+		if !ok {
+			return fmt.Sprintf("Error: food %d not found in this answer's search_foods results; search for it first.", item.FoodID)
 		}
 		recipe.Ingredients = append(recipe.Ingredients, models.RecipeIngredient{FoodID: food.ID, Name: food.Name, Grams: item.Grams})
 		total.add(nutrition.Scale(food.Nutrition, item.Grams))
@@ -143,16 +182,16 @@ func (t *coachTurn) showRecipe(ctx context.Context, args string) string {
 	recipe.Total = models.NutritionSnapshot(total.rounded())
 	t.recipe = &recipe
 	// The model writes its text after this, so it quotes our numbers, not its own guess.
-	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g.",
+	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. Now reply in the language of the user's latest message.",
 		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG)
 }
 
-// recipeNote sums up a stored recipe card in one line for the model's history,
-// so a follow-up like "make it without chicken" knows what was shown.
+// recipeNote sums up a stored recipe card in one line for the model, so a
+// follow-up like "make it without chicken" knows what was shown.
 func recipeNote(r models.Recipe) string {
 	items := make([]string, len(r.Ingredients))
 	for i, in := range r.Ingredients {
 		items[i] = fmt.Sprintf("%s %.0f g", in.Name, in.Grams)
 	}
-	return fmt.Sprintf("[Recipe card shown: %s (%s, %.0f kcal): %s]", r.Name, r.MealType, r.Total.CaloriesKcal, strings.Join(items, ", "))
+	return fmt.Sprintf("%s (%s, %.0f kcal): %s", r.Name, r.MealType, r.Total.CaloriesKcal, strings.Join(items, ", "))
 }

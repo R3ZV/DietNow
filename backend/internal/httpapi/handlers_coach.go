@@ -83,16 +83,21 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "coach history", err)
 		return
 	}
-	msgs := make([]coach.Message, 0, len(history)+2)
-	msgs = append(msgs, coach.Message{Role: "system", Content: coach.SystemPrompt + "\n" + dayContext(day)})
+	system := coach.SystemPrompt + "\n" + dayContext(day)
+	msgs := make([]coach.Message, 1, len(history)+2) // [0] is the system message, set below
+	var cards []string
 	for _, m := range history {
-		content := m.Content
 		var r *models.Recipe // stays nil for answers without a card (no column or JSON null)
 		if json.Unmarshal(m.Recipe, &r) == nil && r != nil {
-			content = strings.TrimSpace(content + "\n" + recipeNote(*r))
+			cards = append(cards, recipeNote(*r))
 		}
-		msgs = append(msgs, coach.Message{Role: m.Role, Content: content})
+		msgs = append(msgs, coach.Message{Role: m.Role, Content: m.Content})
 	}
+	if len(cards) > 0 {
+		// Here, not appended to the answers: the model copies notes it finds in its own past text.
+		system += "\nRecipe cards shown earlier, oldest first: " + strings.Join(cards, "; ") + "."
+	}
+	msgs[0] = coach.Message{Role: "system", Content: system}
 	msgs = append(msgs, coach.Message{Role: "user", Content: question})
 
 	// An answer can outlast the server's 30 s write timeout; extend it for
