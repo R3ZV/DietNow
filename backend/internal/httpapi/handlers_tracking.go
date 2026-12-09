@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"strconv"
@@ -182,27 +184,42 @@ type dailySummary struct {
 func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
 
-	profile, err := s.profiles.Get(r.Context(), user.ID)
+	out, err := s.loadSummary(r.Context(), user, r.URL.Query().Get("date"))
+	if errors.Is(err, errBadDate) {
+		WriteValidationError(w, map[string]string{"date": "format YYYY-MM-DD"})
+		return
+	}
+	if err != nil {
+		s.internalError(w, "daily summary", err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+var errBadDate = errors.New("date must be YYYY-MM-DD")
+
+// loadSummary builds the dashboard of one day. An empty rawDate means today in
+// the user's profile time zone. Shared by the dashboard and the Coach (US-14),
+// so both always see the same numbers.
+func (s *server) loadSummary(ctx context.Context, user models.User, rawDate string) (dailySummary, error) {
+	profile, err := s.profiles.Get(ctx, user.ID)
 	hasProfile := err == nil
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
-		s.internalError(w, "load profile", err)
-		return
+		return dailySummary{}, fmt.Errorf("load profile: %w", err)
 	}
 
 	var day models.LocalDate
-	if raw := r.URL.Query().Get("date"); raw != "" {
-		if day, err = models.ParseLocalDate(raw); err != nil {
-			WriteValidationError(w, map[string]string{"date": "format YYYY-MM-DD"})
-			return
+	if rawDate != "" {
+		if day, err = models.ParseLocalDate(rawDate); err != nil {
+			return dailySummary{}, errBadDate
 		}
 	} else {
 		day = models.TodayIn(profile.Location())
 	}
 
-	entries, err := s.meals.ListForDay(r.Context(), user.ID, day)
+	entries, err := s.meals.ListForDay(ctx, user.ID, day)
 	if err != nil {
-		s.internalError(w, "list meals", err)
-		return
+		return dailySummary{}, fmt.Errorf("list meals: %w", err)
 	}
 
 	order := []models.MealType{models.MealBreakfast, models.MealLunch, models.MealDinner, models.MealSnack}
@@ -226,10 +243,9 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		sections[i].Subtotal = sections[i].Subtotal.rounded()
 	}
 
-	weights, err := s.weights.History(r.Context(), user.ID, day, day)
+	weights, err := s.weights.History(ctx, user.ID, day, day)
 	if err != nil {
-		s.internalError(w, "load daily weight", err)
-		return
+		return dailySummary{}, fmt.Errorf("load daily weight: %w", err)
 	}
 	out := dailySummary{AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
 	if len(weights) > 0 {
@@ -250,7 +266,7 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		}.rounded()
 		out.Targets, out.Remaining = &targets, &remaining
 	}
-	WriteJSON(w, http.StatusOK, out)
+	return out, nil
 }
 
 // PUT /api/weights/{date} creates or replaces the caller's weigh-in for that local day.
