@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { askCoach, getCoachMessages } from '../api/coach';
+import { askCoach, getCoachMessages, type ChatMessage } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
+import { RecipeCard } from '../components/RecipeCard';
 import './CoachPage.css';
 
-interface Bubble {
-  role: 'user' | 'assistant';
-  content: string;
-}
+/** A message not saved yet: the question just sent, or the answer streaming in. */
+const unsaved = (role: ChatMessage['role'], content: string): ChatMessage => ({ id: 0, role, content, createdAt: '' });
 
 /** The quick prompts under the chat (mock section 6): label shown, prompt sent. */
 const quickPrompts = [
@@ -27,11 +26,12 @@ const withoutBold = (text: string) => text.replace(/\*\*/g, '');
 /**
  * The Coach tab (US-14, mock section 6): a chat with the AI nutrition assistant.
  * The conversation is loaded from the server, so it is still there after leaving
- * the tab; answers appear word by word while the model writes them.
+ * the tab; answers appear word by word while the model writes them, and a
+ * suggested recipe comes as a card to log or save (US-16).
  */
 export function CoachPage() {
   const navigate = useNavigate();
-  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [bubbles, setBubbles] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,11 +65,12 @@ export function CoachPage() {
     setPending(true);
     setError(null);
     setDraft('');
-    setBubbles((all) => [...all, { role: 'user', content: text }, { role: 'assistant', content: '' }]);
+    setBubbles((all) => [...all, unsaved('user', text), unsaved('assistant', '')]);
     try {
-      await askCoach(text, (piece) =>
-        setBubbles((all) => [...all.slice(0, -1), { role: 'assistant', content: all[all.length - 1].content + piece }]),
+      const answer = await askCoach(text, (piece) =>
+        setBubbles((all) => [...all.slice(0, -1), unsaved('assistant', all[all.length - 1].content + piece)]),
       );
+      setBubbles((all) => [...all.slice(0, -1), answer]); // now with its id and recipe card
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         navigate('/login', { replace: true });
@@ -100,11 +101,14 @@ export function CoachPage() {
         {bubbles.length === 0 && !error && (
           <p className="muted">Ask about meals, recipes, or what still fits your day.</p>
         )}
-        {bubbles.map((bubble, i) => (
-          <p key={i} className={bubble.role === 'user' ? 'msg user' : 'msg ai'}>
-            {(bubble.role === 'assistant' ? withoutBold(bubble.content) : bubble.content) || '…'}
-          </p>
-        ))}
+        {bubbles.map((bubble, i) => bubble.role === 'user'
+          ? <p key={i} className="msg user">{bubble.content}</p>
+          : (
+            <div key={i} className="msg ai">
+              {(bubble.content || !bubble.recipe) && <p>{withoutBold(bubble.content) || '…'}</p>}
+              {bubble.recipe && <RecipeCard id={bubble.id} recipe={bubble.recipe} saved={Boolean(bubble.savedAt)} />}
+            </div>
+          ))}
         <div ref={end} />
       </div>
 
