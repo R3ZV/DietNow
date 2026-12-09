@@ -24,7 +24,7 @@ var coachTools = []coach.Tool{
 		Name:        "search_foods",
 		Description: "Search the USDA food database for one food. Returns up to 8 close matches with id and nutrition per 100 g; they may include other foods with similar words. If none fits, search again with other words.",
 		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["query"],"properties":{
-			"query":{"type":"string","description":"one specific food in English, food first then details, e.g. rice white long grain, chicken breast cooked, egg whole (not a group like vegetables)"}}}`),
+			"query":{"type":"string","description":"one specific food in English, in few words that will all be in its name, e.g. rice white, chicken breast, egg whole (not a group like vegetables)"}}}`),
 	},
 	{
 		Name:        "show_recipe",
@@ -80,13 +80,12 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 	}
 	// The typo-tolerant search always returns its closest foods, related or
 	// not, and the model takes beef for berries. So fetch extra and keep only
-	// names with the queried food in them.
+	// names with every query word in them.
 	foods, err := t.s.foods.Search(ctx, t.userID, in.Query, 3*foodSearchLimit)
 	if err != nil {
 		t.s.log.Error("coach search foods", "err", err)
 		return "Error: the food search failed."
 	}
-	key := foodKey(in.Query)
 	if t.found == nil {
 		t.found = map[uint]models.Food{}
 	}
@@ -96,7 +95,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 		if shown == foodSearchLimit {
 			break
 		}
-		if !strings.Contains(strings.ToLower(f.Name), key) {
+		if !nameMatches(f.Name, in.Query) {
 			continue
 		}
 		shown++
@@ -106,29 +105,30 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 			f.ID, f.Name, n.CaloriesKcal, n.ProteinG, n.CarbsG, n.FatG)
 	}
 	if shown == 0 {
-		return fmt.Sprintf("No foods found for %q. Try another English name.", in.Query)
+		return fmt.Sprintf("No foods found for %q. Try fewer or other English words.", in.Query)
 	}
 	return b.String()
 }
 
-// foodKey is the food a query names: its first word in lower case, without a
-// plural ending ("berries" -> "berr", "tomatoes" -> "tomato", "eggs" -> "egg"),
-// so it matches the singular too.
-func foodKey(query string) string {
-	words := strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	if len(words) == 0 {
-		return ""
+// nameMatches reports whether every word of query is in the food name, in
+// any order. Plural endings are dropped ("berries" -> "berr", "tomatoes" ->
+// "tomato", "eggs" -> "egg") so the singular matches too.
+func nameMatches(name, query string) bool {
+	name = strings.ToLower(name)
+	for _, w := range strings.FieldsFunc(strings.ToLower(query), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }) {
+		switch {
+		case strings.HasSuffix(w, "ies"):
+			w = strings.TrimSuffix(w, "ies")
+		case strings.HasSuffix(w, "oes"):
+			w = strings.TrimSuffix(w, "es")
+		case strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
+			w = strings.TrimSuffix(w, "s")
+		}
+		if !strings.Contains(name, w) {
+			return false
+		}
 	}
-	w := words[0]
-	switch {
-	case strings.HasSuffix(w, "ies"):
-		return strings.TrimSuffix(w, "ies")
-	case strings.HasSuffix(w, "oes"):
-		return strings.TrimSuffix(w, "es")
-	case strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
-		return strings.TrimSuffix(w, "s")
-	}
-	return w
+	return true
 }
 
 // Recipe card limits: enough for a home meal, small enough for a card.
