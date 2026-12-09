@@ -73,6 +73,11 @@ func TestOpenAIStreamsTheReply(t *testing.T) {
 	if body["model"] != "gpt-4o-mini" || body["stream"] != true || body["max_completion_tokens"] != float64(coach.MaxReplyTokens) {
 		t.Errorf("unexpected request: %v", body)
 	}
+	// At the default temperature (1) the model answered English questions in
+	// Dutch or Croatian about one time in four.
+	if body["temperature"] != 0.2 {
+		t.Errorf("temperature = %v, want 0.2", body["temperature"])
+	}
 	if _, sent := body["tools"]; sent {
 		t.Error("no tools must be sent when none are given")
 	}
