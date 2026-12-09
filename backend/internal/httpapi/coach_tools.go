@@ -47,8 +47,9 @@ const foodSearchLimit = 8
 // invents food ids. Search applies the user's food visibility, so found foods
 // are always ones the user may see.
 type coachTurn struct {
-	s      *server
-	userID uint
+	s        *server
+	userID   uint
+	question string
 	// Today's calorie target and what is left of it; a zero target (no
 	// profile yet) turns the size check off.
 	kcalTarget, kcalLeft float64
@@ -66,7 +67,9 @@ func (t *coachTurn) run(ctx context.Context, call coach.ToolCall) string {
 		if t.recipe == nil { // without this nudge the model often gives up and answers without a card
 			out += " Fix it and call show_recipe again."
 		}
-		return out
+		// The reply is written next. Told only "the user's language", the model
+		// answered English questions in Spanish or German after the searches.
+		return out + fmt.Sprintf(" Reply in the language of the user's message: %q.", t.question)
 	}
 	return "Error: unknown tool " + call.Function.Name
 }
@@ -86,29 +89,57 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 		t.s.log.Error("coach search foods", "err", err)
 		return "Error: the food search failed."
 	}
+	foods = pickFoods(foods, in.Query)
+	if len(foods) == 0 {
+		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
+		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query)
+	}
 	if t.found == nil {
 		t.found = map[uint]models.Food{}
 	}
 	var b strings.Builder
-	shown := 0
 	for _, f := range foods {
-		if shown == foodSearchLimit {
-			break
-		}
-		if !nameMatches(f.Name, in.Query) {
-			continue
-		}
-		shown++
 		t.found[f.ID] = f
 		n := f.Nutrition
 		fmt.Fprintf(&b, "id %d: %s, per 100 g: %.0f kcal, protein %.1f g, carbs %.1f g, fat %.1f g\n",
 			f.ID, f.Name, n.CaloriesKcal, n.ProteinG, n.CarbsG, n.FatG)
 	}
-	if shown == 0 {
-		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
-		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query)
-	}
 	return b.String()
+}
+
+// Words that mark a processed form of a food. Offered next to the plain
+// food, the model put rice flour and restaurant fried rice in "chicken and
+// rice", and the prompt alone did not stop it.
+var processedForms = []string{"flour", "puffed", "dried", "juice", "rind", "restaurant", "pre-gelatinized"}
+
+// pickFoods keeps the search results named like query, at most
+// foodSearchLimit. Processed forms are left out unless the query names them
+// or nothing else matched.
+func pickFoods(foods []models.Food, query string) []models.Food {
+	var plain, processed []models.Food
+	for _, f := range foods {
+		if !nameMatches(f.Name, query) {
+			continue
+		}
+		if isProcessed(strings.ToLower(f.Name), strings.ToLower(query)) {
+			processed = append(processed, f)
+		} else {
+			plain = append(plain, f)
+		}
+	}
+	if len(plain) == 0 {
+		plain = processed
+	}
+	return plain[:min(len(plain), foodSearchLimit)]
+}
+
+func isProcessed(name, query string) bool {
+	for _, w := range processedForms {
+		if strings.Contains(name, w) && !strings.Contains(query, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // nameMatches reports whether every word of query is in the food name, in
@@ -195,7 +226,7 @@ func (t *coachTurn) showRecipe(args string) string {
 	}
 	t.recipe = &recipe
 	// The model writes its text after this, so it quotes our numbers, not its own guess.
-	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. Now reply in the language of the user's latest message.",
+	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein.",
 		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG)
 }
 
