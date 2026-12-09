@@ -120,8 +120,11 @@ func (o *OpenAI) request(ctx context.Context, messages []Message, tools []Tool) 
 		"model":                 openAIModel,
 		"messages":              messages,
 		"max_completion_tokens": MaxReplyTokens,
-		"stream":                true,
-		"stream_options":        map[string]any{"include_usage": true},
+		// Low, so it stays on the user's language and the tool results; at the
+		// default of 1 it sometimes answered English questions in Dutch.
+		"temperature":    0.2,
+		"stream":         true,
+		"stream_options": map[string]any{"include_usage": true},
 	}
 	if len(tools) > 0 {
 		fns := make([]map[string]any, len(tools))
