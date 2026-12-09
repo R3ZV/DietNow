@@ -130,16 +130,22 @@ func dayContext(d dailySummary) string {
 	} else {
 		b.WriteString("No calorie targets set yet. ")
 	}
-	var eaten []string
+	// Naming the meal costs a few tokens and stops the model from taking
+	// lunch's food for tonight's ingredients.
+	var meals []string
 	for _, m := range d.Meals {
+		var foods []string
 		for _, e := range m.Entries {
-			eaten = append(eaten, fmt.Sprintf("%s %.0f g", e.FoodName, e.PortionGrams))
+			foods = append(foods, fmt.Sprintf("%s %.0f g", e.FoodName, e.PortionGrams))
+		}
+		if len(foods) > 0 {
+			meals = append(meals, fmt.Sprintf("%s: %s", m.MealType, strings.Join(foods, ", ")))
 		}
 	}
-	if len(eaten) == 0 {
+	if len(meals) == 0 {
 		b.WriteString("Nothing logged yet.")
 	} else {
-		b.WriteString("Eaten: " + strings.Join(eaten, ", ") + ".")
+		b.WriteString("Eaten: " + strings.Join(meals, "; ") + ".")
 	}
 	return b.String()
 }
