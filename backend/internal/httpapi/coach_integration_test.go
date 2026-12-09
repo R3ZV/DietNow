@@ -413,6 +413,8 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	alice, bob := e.newClient(), e.newClient()
 	alice.register(e.uniqueEmail("tools-a"))
 	bobID := bob.register(e.uniqueEmail("tools-b"))
+	res, body := alice.do("PUT", "/api/profile", validProfile())
+	expectStatus(t, res, http.StatusOK, body)
 	secret := models.Food{Name: fmt.Sprintf("Bob secret %d", time.Now().UnixNano()), OwnerUserID: &bobID,
 		Nutrition: models.Macros{CaloriesKcal: 100}}
 	if err := e.db.Create(&secret).Error; err != nil {
@@ -429,6 +431,7 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
 			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
+			"show_recipe", recipeArgs("Too big", oats, 2000, "lunch"), // 7780 kcal, far over what is left
 			"show_recipe", recipeArgs("Brunch", oats, 80, "brunch"),
 			"show_recipe", map[string]any{"name": "Broken"},
 			"order_pizza", map[string]any{},
@@ -456,17 +459,17 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		}
 	}
 	results := toolResults(model.calls[2])[4:] // after the four search results
-	if len(results) != 9 {
+	if len(results) != 10 {
 		t.Fatalf("every call needs a result: %q", results)
 	}
 	// Only foods this question's searches returned may go on the card: the
 	// model invents ids otherwise.
-	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "kcal are left today", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
 	}
-	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[7], "language") {
+	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[8], "language") {
 		t.Errorf("errors must ask for a retry and success must remind the reply language: %q", results)
 	}
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
