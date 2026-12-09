@@ -304,7 +304,7 @@ func TestCoachRecipeCard(t *testing.T) {
 	oats, chicken := alice.catalogFood("Rolled Oats"), alice.catalogFood("Chicken Breast, cooked")
 	kcal := num(oats, "nutrition", "caloriesKcal")*0.8 + num(chicken, "nutrition", "caloriesKcal")*1.5
 	model.script = []coach.Message{
-		calls("search_foods", map[string]any{"query": "oats"}),
+		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": "Chicken Breast, cooked"}),
 		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15,
 			"ingredients": []any{map[string]any{"foodId": oats["id"], "grams": 80}, map[string]any{"foodId": chicken["id"], "grams": 150}},
 			"steps":       []string{"Cook the oats.", "Slice the chicken on top."}}),
@@ -322,10 +322,10 @@ func TestCoachRecipeCard(t *testing.T) {
 	if strings.Join(offered, ",") != "search_foods,show_recipe" {
 		t.Fatalf("tools offered: %v", offered)
 	}
-	if found := toolResults(model.calls[1]); len(found) != 1 || !strings.Contains(found[0], fmt.Sprintf("id %.0f: Rolled Oats", oats["id"])) {
+	if found := toolResults(model.calls[1]); len(found) != 2 || !strings.Contains(found[0], fmt.Sprintf("id %.0f: Rolled Oats", oats["id"])) {
 		t.Fatalf("search_foods must list matching foods with their ids: %q", found)
 	}
-	if shown := toolResults(model.calls[2]); len(shown) != 2 || !strings.Contains(shown[1], fmt.Sprintf("%.0f kcal", kcal)) {
+	if shown := toolResults(model.calls[2]); len(shown) != 3 || !strings.Contains(shown[2], fmt.Sprintf("%.0f kcal", kcal)) {
 		t.Fatalf("show_recipe must report the totals the app computed: %q", shown)
 	}
 
@@ -347,12 +347,16 @@ func TestCoachRecipeCard(t *testing.T) {
 		t.Fatal("the recipe must be stored with the answer")
 	}
 
-	// A follow-up question sees what the card held, in a short note.
+	// A follow-up question sees what the card held, in the system context: a
+	// note inside the answer's own text would be copied by the model.
 	model.reply = "Sure."
 	alice.ask("Make it without chicken")
 	last := model.calls[len(model.calls)-1]
-	if note := last[2].Content; !strings.Contains(note, "Oat and chicken bowl") || !strings.Contains(note, "Rolled Oats 80 g") {
-		t.Fatalf("history must summarize the recipe card: %q", note)
+	if system := last[0].Content; !strings.Contains(system, "Oat and chicken bowl") || !strings.Contains(system, "Rolled Oats 80 g") {
+		t.Fatalf("the system context must summarize earlier recipe cards: %q", system)
+	}
+	if last[2].Content != a.text {
+		t.Fatalf("the answer must be sent back as written: %q", last[2].Content)
 	}
 
 	// Add to today: every ingredient lands in the recipe's meal, today.
@@ -415,10 +419,13 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		t.Fatal(err)
 	}
 	oats := alice.catalogFood("Rolled Oats")["id"]
+	chicken := alice.catalogFood("Chicken Breast, cooked")["id"]
 
 	model.script = []coach.Message{
+		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": " "}),
 		calls(
 			"show_recipe", recipeArgs("Ghost", 999999999, 80, "lunch"),
+			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
 			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
 			"show_recipe", recipeArgs("Brunch", oats, 80, "brunch"),
@@ -433,11 +440,16 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	if a.status != http.StatusOK || a.err != "" {
 		t.Fatalf("answer %+v", a)
 	}
-	results := toolResults(model.calls[1])
-	if len(results) != 8 {
+	if searched := toolResults(model.calls[1]); !strings.Contains(searched[1], "query is required") {
+		t.Errorf("empty search: %q", searched[1])
+	}
+	results := toolResults(model.calls[2])[2:] // after the two search results
+	if len(results) != 9 {
 		t.Fatalf("every call needs a result: %q", results)
 	}
-	for i, want := range []string{"food 999999999 not found", "not found", "grams", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
+	// Only foods this question's searches returned may go on the card: the
+	// model invents ids otherwise.
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "mealType", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
