@@ -89,7 +89,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 		t.s.log.Error("coach search foods", "err", err)
 		return "Error: the food search failed."
 	}
-	foods = pickFoods(foods, in.Query)
+	foods, processed := pickFoods(foods, in.Query)
 	if len(foods) == 0 {
 		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
 		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query)
@@ -104,6 +104,9 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 		fmt.Fprintf(&b, "id %d: %s, per 100 g: %.0f kcal, protein %.1f g, carbs %.1f g, fat %.1f g\n",
 			f.ID, f.Name, n.CaloriesKcal, n.ProteinG, n.CarbsG, n.FatG)
 	}
+	if processed {
+		b.WriteString("These are only processed forms (flour, puffed, dried...); use one only if the dish needs that form, otherwise change the dish.")
+	}
 	return b.String()
 }
 
@@ -114,23 +117,23 @@ var processedForms = []string{"flour", "puffed", "dried", "juice", "rind", "rest
 
 // pickFoods keeps the search results named like query, at most
 // foodSearchLimit. Processed forms are left out unless the query names them
-// or nothing else matched.
-func pickFoods(foods []models.Food, query string) []models.Food {
-	var plain, processed []models.Food
+// or nothing else matched; processed reports that last case.
+func pickFoods(foods []models.Food, query string) (picked []models.Food, processed bool) {
+	var others []models.Food
 	for _, f := range foods {
 		if !nameMatches(f.Name, query) {
 			continue
 		}
 		if isProcessed(strings.ToLower(f.Name), strings.ToLower(query)) {
-			processed = append(processed, f)
+			others = append(others, f)
 		} else {
-			plain = append(plain, f)
+			picked = append(picked, f)
 		}
 	}
-	if len(plain) == 0 {
-		plain = processed
+	if len(picked) == 0 {
+		picked, processed = others, len(others) > 0
 	}
-	return plain[:min(len(plain), foodSearchLimit)]
+	return picked[:min(len(picked), foodSearchLimit)], processed
 }
 
 func isProcessed(name, query string) bool {
