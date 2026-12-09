@@ -444,7 +444,7 @@ func TestCoachChecksToolCalls(t *testing.T) {
 		),
 		{Role: "assistant", Content: "Here you go."},
 	}
-	a := alice.ask("Lunch?")
+	a := alice.ask("Ce mănânc la prânz?")
 	if a.status != http.StatusOK || a.err != "" {
 		t.Fatalf("answer %+v", a)
 	}
@@ -473,8 +473,18 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}
 	}
-	if !strings.HasSuffix(results[0], "call show_recipe again.") || !strings.Contains(results[9], "language") {
-		t.Errorf("errors must ask for a retry and success must remind the reply language: %q", results)
+	if !strings.Contains(results[0], "call show_recipe again.") {
+		t.Errorf("errors must ask for a retry: %q", results[0])
+	}
+	if !strings.Contains(results[9], "do not list") {
+		t.Errorf("success must say the card already lists the ingredients: %q", results[9])
+	}
+	// The model wrote in Spanish or German to English questions; the text
+	// comes right after show_recipe, so its result quotes the question.
+	for _, i := range []int{0, 9} {
+		if !strings.Contains(results[i], `language of the user's message: "Ce mănânc la prânz?"`) {
+			t.Errorf("result %d must quote the question for the reply language: %q", i, results[i])
+		}
 	}
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
 		t.Fatalf("only the valid recipe may reach the card: %v", a.done)
