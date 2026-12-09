@@ -145,7 +145,7 @@ weeks.
   committed. Each app ships a `.env.example` with placeholders; copy it to
   `.env` (git-ignored) for local development.
 - Backend variables are prefixed by concern: `API_*` (HTTP server), `DB_*`
-  (database), `SESSION_*`/`COOKIE_*`/`BCRYPT_COST` (auth), future `AI_*` (LLM provider).
+  (database), `SESSION_*`/`COOKIE_*`/`BCRYPT_COST` (auth), `OPENAI_API_KEY` (Coach chat, secret).
 - Frontend variables must start with `VITE_` to be exposed to the browser —
   therefore **never** put secrets in frontend env files.
 - Real environment variables always override values in `.env`.

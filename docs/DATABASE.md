@@ -16,6 +16,7 @@ erDiagram
     users ||--o{ meal_entries : "logs"
     users |o--o{ foods : "owns private"
     foods |o--o{ meal_entries : "is the source of"
+    users ||--o{ chat_messages : "chats with the Coach"
 
     users {
         bigint id PK
@@ -59,6 +60,14 @@ erDiagram
         timestamptz last_seen_at
         varchar user_agent "?"
         varchar ip "?"
+        timestamptz created_at
+    }
+
+    chat_messages {
+        bigint id PK
+        bigint user_id FK
+        varchar role "user | assistant (CHECK)"
+        text content
         timestamptz created_at
     }
 
@@ -125,6 +134,7 @@ erDiagram
 | users | sessions | 1 to many | `sessions.user_id` | sessions deleted (CASCADE) |
 | users | weight_logs | 1 to many | `weight_logs.user_id` | weigh-ins deleted (CASCADE) |
 | users | meal_entries | 1 to many | `meal_entries.user_id` | entries deleted (CASCADE) |
+| users | chat_messages | 1 to many | `chat_messages.user_id` | Coach conversation deleted (CASCADE) |
 | users | foods | 0..1 to many | `foods.owner_user_id` (nullable) | the user's private foods deleted (CASCADE); global foods have no owner and stay |
 | foods | meal_entries | 0..1 to many | `meal_entries.food_id` (nullable) | entries kept, `food_id` set to NULL (SET NULL) |
 
@@ -155,3 +165,4 @@ Example: a user in Bucharest logs breakfast at 01:00 on 6 November. Stored as a 
 | foods | US-09 food search, US-21 to US-23 longevity (micronutrients, `antioxidants`) |
 | meal_entries | US-08 daily tracker, US-10 portion logging, US-11 dashboard |
 | weight_logs | US-12 weigh-ins, US-13 progress chart |
+| chat_messages | US-14 Coach chat history (only questions and answers; the prompt and the day's numbers are rebuilt on every request) |
