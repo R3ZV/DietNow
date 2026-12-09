@@ -23,6 +23,7 @@ import (
 	_ "time/tzdata" // IANA zones for profile time zones, even in minimal containers
 
 	"github.com/dietnow/backend/internal/auth"
+	"github.com/dietnow/backend/internal/coach"
 	"github.com/dietnow/backend/internal/config"
 	"github.com/dietnow/backend/internal/database"
 	"github.com/dietnow/backend/internal/httpapi"
@@ -60,6 +61,11 @@ func run(logger *slog.Logger) error {
 		Version:        version,
 		AllowedOrigins: cfg.AllowedOrigins,
 		StaticDir:      cfg.StaticDir,
+	}
+	if cfg.OpenAIKey != "" {
+		deps.Coach = coach.NewOpenAI(cfg.OpenAIKey)
+	} else {
+		logger.Warn("OPENAI_API_KEY not set; the Coach chat is off")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

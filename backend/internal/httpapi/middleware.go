@@ -18,6 +18,10 @@ func (r *statusRecorder) WriteHeader(code int) {
 	r.ResponseWriter.WriteHeader(code)
 }
 
+// Unwrap lets http.ResponseController reach the real writer, so streamed
+// responses (the Coach) can flush and extend their write deadline.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
+
 // requestLogger logs method, path, status, and duration for every request.
 // Query strings are not logged (they may contain search terms or dates).
 func requestLogger(log *slog.Logger, next http.Handler) http.Handler {
