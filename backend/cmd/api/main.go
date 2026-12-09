@@ -63,7 +63,11 @@ func run(logger *slog.Logger) error {
 		StaticDir:      cfg.StaticDir,
 	}
 	if cfg.OpenAIKey != "" {
-		deps.Coach = coach.NewOpenAI(cfg.OpenAIKey)
+		model := coach.NewOpenAI(cfg.OpenAIKey)
+		model.OnUsage = func(prompt, completion int) {
+			logger.Info("coach tokens", "prompt", prompt, "completion", completion)
+		}
+		deps.Coach = model
 	} else {
 		logger.Warn("OPENAI_API_KEY not set; the Coach chat is off")
 	}

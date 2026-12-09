@@ -68,6 +68,8 @@ erDiagram
         bigint user_id FK
         varchar role "user | assistant (CHECK)"
         text content
+        jsonb recipe "? US-16 recipe card of an answer"
+        timestamptz saved_at "? set while the recipe is in Favorites"
         timestamptz created_at
     }
 
@@ -165,4 +167,4 @@ Example: a user in Bucharest logs breakfast at 01:00 on 6 November. Stored as a 
 | foods | US-09 food search, US-21 to US-23 longevity (micronutrients, `antioxidants`) |
 | meal_entries | US-08 daily tracker, US-10 portion logging, US-11 dashboard |
 | weight_logs | US-12 weigh-ins, US-13 progress chart |
-| chat_messages | US-14 Coach chat history (only questions and answers; the prompt and the day's numbers are rebuilt on every request) |
+| chat_messages | US-14 Coach chat history (only questions and answers; the prompt, the day's numbers and the tool rounds are rebuilt on every request). An answer may hold a US-16 recipe card (`recipe`, computed by the server from the catalog); `saved_at` keeps it in Favorites |

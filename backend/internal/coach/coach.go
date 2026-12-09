@@ -13,9 +13,17 @@
 //   - A user message is capped at MaxMessageChars and a reply at
 //     MaxReplyTokens, so one exchange costs at most a few thousand tokens.
 //   - DailyLimit caps how many questions one user can ask per day.
+//   - Tools (US-16) are offered on every question, and each tool round
+//     re-sends the conversation. Run stops after MaxRounds; search results are
+//     short lines, at most 8 foods; earlier recipe cards go back to the model
+//     as one-line notes, not as JSON. A recipe question takes about three
+//     rounds, around 3,000 prompt tokens in all.
+//   - OpenAI.OnUsage reports the tokens of every request; the API logs them,
+//     so the real cost can be checked.
 //
-// OpenAI caches prompts automatically only from 1024 tokens up; ours stay
-// below that, so no caching setup is needed.
+// OpenAI caches prompts of 1024 tokens and more by itself, billing the cached
+// part at half price. Tool rounds only append to the conversation, so later
+// rounds of a question reuse the earlier ones; no setup is needed.
 package coach
 
 import (
@@ -34,9 +42,10 @@ const (
 // SystemPrompt tells the model who it is and how to answer. The day's numbers
 // are appended after it on every request.
 const SystemPrompt = `You are DietNow Coach, a nutrition assistant.
-The user's day is below. Size each suggestion to the remaining calories and macros: a main meal takes a fair share of what is left (most of it at dinner). End with the meal's total kcal and protein.
-Reply in the language of the user's latest message; if unsure, English. Plain text, no markdown.
-Be brief: at most 120 words, unless asked for a recipe. A recipe lists ingredients with grams, short steps, and estimated kcal, protein, carbs and fat.
+The user's day is below. Size each suggestion to the remaining calories and macros: a main meal takes a fair share of what is left (most of it at dinner).
+Reply in the language of the user's latest message; if unsure, English. Plain text, no markdown. Be brief: at most 120 words.
+To suggest a meal or recipe: look up each food with its own search_foods call (in English, all at once), then call show_recipe once with grams for each food. Use only results that are truly the food the dish needs; if one is not found, change the dish, never put another food in its place. Steps may also use water, salt, herbs and spices.
+The app shows the recipe as a card with ingredients, steps and exact nutrition, so do not repeat them. Write your reply only after show_recipe: one or two sentences on why it fits, with its kcal and protein.
 For medical conditions, recommend a professional.`
 
 // Message is one turn of the conversation, in the shape OpenAI expects.

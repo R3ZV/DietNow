@@ -6,8 +6,9 @@ import (
 )
 
 // MaxRounds caps the model calls for one question. Each tool round re-sends
-// the whole conversation, so this also caps its token cost.
-const MaxRounds = 5
+// the whole conversation, so this also caps its token cost. A recipe usually
+// takes three; the rest leaves room for a search that has to be retried.
+const MaxRounds = 6
 
 // Run is the agent loop (the "harness"). It streams the model's reply; while
 // the model asks for tools, it runs each one with exec, appends the results
