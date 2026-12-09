@@ -66,6 +66,17 @@ describe('Coach screen (US-14, issue #75)', () => {
     expect(posted(fetchMock)).toEqual([{ message: 'Suggest a high-protein breakfast that fits my day.' }]);
   });
 
+  it('shows answers without markdown bold markers, even when split across pieces', async () => {
+    mockCoach([{ id: 1, role: 'assistant', content: '1. **Healthy Fats**: olive oil.', createdAt: '' }],
+      () => streamed('2. **Pro', 'tein*', '*: chicken.'));
+    renderPage('/chat', <CoachPage />);
+
+    expect(await screen.findByText('1. Healthy Fats: olive oil.')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message the Coach' }), { target: { value: 'What am I missing?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('2. Protein: chicken.')).toBeInTheDocument();
+  });
+
   it('shows a refused question and gives it back in the input', async () => {
     mockCoach([], () => json(429, { error: { code: 'coach_limit', message: 'the Coach answers 50 questions per 24 hours' } }));
     renderPage('/chat', <CoachPage />);
