@@ -56,7 +56,7 @@ func ImportFoundationFoods(db *gorm.DB, reader io.Reader) (int, error) {
 				DoUpdates: clause.AssignmentColumns([]string{
 					"name", "is_verified", "usda_nutrients", "updated_at",
 					"per100g_calories_kcal", "per100g_protein_g", "per100g_carbs_g", "per100g_fat_g",
-					"per100g_fiber_g", "per100g_sugar_g", "per100g_sodium_mg", "per100g_potassium_mg",
+					"per100g_fiber_g", "per100g_sugar_g", "per100g_sodium_mg", "per100g_potassium_mg", "per100g_magnesium_mg",
 					"per100g_calcium_mg", "per100g_iron_mg", "per100g_vitamin_aug", "per100g_vitamin_cmg",
 					"per100g_vitamin_dug", "per100g_vitamin_emg", "per100g_vitamin_kug", "per100g_omega3_g",
 				}),
@@ -146,12 +146,19 @@ func decodeFoundationFood(raw json.RawMessage) (models.Food, error) {
 		}
 	}
 	food.Micros = models.Micros{
-		FiberG: first(1079), SugarG: first(2000, 1063),
-		SodiumMG: first(1093) * 1000, PotassiumMG: first(1092) * 1000,
+		FiberG: first(1079, 2033), SugarG: first(2000, 1063),
+		SodiumMG: first(1093) * 1000, PotassiumMG: first(1092) * 1000, MagnesiumMG: first(1090) * 1000,
 		CalciumMG: first(1087) * 1000, IronMG: first(1089) * 1000,
 		VitaminAUG: first(1106) * 1000000, VitaminCMG: first(1162) * 1000,
-		VitaminDUG: first(1114) * 1000000, VitaminEMG: first(1109) * 1000, VitaminKUG: first(1185) * 1000000,
+		VitaminDUG: vitaminD(values) * 1000000, VitaminEMG: first(1109) * 1000, VitaminKUG: first(1185) * 1000000,
 		Omega3G: first(1404) + first(1278, 2023) + first(1272, 2025) + first(1280, 2024) + first(1405),
 	}
 	return food, nil
+}
+
+func vitaminD(values map[int]float64) float64 {
+	if v, ok := values[1114]; ok {
+		return v
+	}
+	return values[1111] + values[1112]
 }

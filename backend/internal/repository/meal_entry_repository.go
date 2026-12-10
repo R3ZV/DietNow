@@ -98,3 +98,14 @@ func (r *MealEntryRepository) Delete(ctx context.Context, userID, entryID uint) 
 	}
 	return nil
 }
+
+func (r *MealEntryRepository) ListRangeWithFood(ctx context.Context, userID uint, from, to models.LocalDate) ([]models.MealEntry, error) {
+	var entries []models.MealEntry
+	err := r.db.WithContext(ctx).
+		Scopes(OwnedBy(userID)).
+		Where("consumed_on BETWEEN ? AND ?", from, to).
+		Preload("Food", func(db *gorm.DB) *gorm.DB { return db.Unscoped() }).
+		Order("consumed_on, id").
+		Find(&entries).Error
+	return entries, err
+}

@@ -117,6 +117,8 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	// Weight history (US-12).
 	route("GET /api/weights", s.listWeights, true)
 	route("PUT /api/weights/{date}", s.putWeight, true)
+
+	route("GET /api/healthspan", s.healthspan, true)
 }
 
 type healthResponse struct {
