@@ -64,3 +64,19 @@ func TestDecodeFoundationInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeFoundationHealthspanNutrients(t *testing.T) {
+	food, err := decodeFoundationFood(json.RawMessage(`{"fdcId":7,"description":"Fish","foodNutrients":[
+ {"nutrient":{"id":1090,"unitName":"mg"},"amount":25.4},
+ {"nutrient":{"id":2033,"unitName":"g"},"amount":3.1},
+ {"nutrient":{"id":1111,"unitName":"µg"},"amount":0.5},
+ {"nutrient":{"id":1112,"unitName":"µg"},"amount":10}
+ ]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := food.Micros
+	if math.Abs(m.MagnesiumMG-25.4) > 1e-9 || m.FiberG != 3.1 || math.Abs(m.VitaminDUG-10.5) > 1e-9 {
+		t.Fatalf("micros: %+v", m)
+	}
+}

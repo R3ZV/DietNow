@@ -2,6 +2,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { Outlet, type RouteObject } from 'react-router-dom';
 import { AccountActions } from './components/AccountActions';
 import { Layout } from './components/Layout';
+import { CoachPage } from './pages/CoachPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TodayPage } from './pages/TodayPage';
 import { LoginPage } from './pages/LoginPage';
@@ -39,15 +40,7 @@ export const routes: RouteObject[] = [
           { path: 'tracker', element: <TrackerPage /> },
           { path: 'add', element: <TrackerPage addOnly /> },
           { path: 'favorites', element: <PlaceholderPage title="Favorites" description="Your saved meals and foods." /> },
-          {
-            path: 'chat',
-            element: (
-              <PlaceholderPage
-                title="Coach"
-                description="Chat about food, get recipes from what's in your fridge, and save favorites."
-              />
-            ),
-          },
+          { path: 'chat', element: <CoachPage /> },
           { path: 'profile', element: <><ProfilePage /><AccountActions /></> },
           { path: '*', element: <NotFoundPage /> },
         ],
