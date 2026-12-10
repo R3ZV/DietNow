@@ -2,6 +2,7 @@ package nutrition
 
 import (
 	"errors"
+	"math"
 	"testing"
 	"time"
 
@@ -12,12 +13,12 @@ func maleBulk() Input {
 	return Input{
 		Gender: models.GenderMale, Age: 22, HeightCM: 180, CurrentWeightKG: 70,
 		ActivityLevel: models.ActivityModerate, Goal: models.GoalBulk,
-		TargetWeightKG: 75, TimeframeWeeks: 10,
+		TargetWeightKG: 75,
 	}
 }
 
 // US-04: male, 70 kg, 180 cm, 22 y, moderately active -> BMR 1720, TDEE ~2666.
-// US-05: TDEE 2666 + 0.5 kg/week -> +400 kcal -> 3066 kcal/day.
+// US-05 with the fixed US-03 bulk rate: TDEE 2666 + 0.25 kg/week -> +200 kcal -> 2866 kcal/day.
 func TestBacklogExampleBulk(t *testing.T) {
 	got, err := Calculate(maleBulk())
 	if err != nil {
@@ -26,8 +27,12 @@ func TestBacklogExampleBulk(t *testing.T) {
 	if got.BMR != 1720 || got.TDEE != 2666 {
 		t.Errorf("BMR/TDEE = %v/%v, want 1720/2666", got.BMR, got.TDEE)
 	}
-	if got.WeeklyRateKG != 0.5 || got.DailyAdjustmentKcal != 400 || got.TargetCalories != 3066 {
-		t.Errorf("rate/adjust/target = %v/%v/%v, want 0.5/400/3066", got.WeeklyRateKG, got.DailyAdjustmentKcal, got.TargetCalories)
+	if got.WeeklyRateKG != 0.25 || got.DailyAdjustmentKcal != 200 || got.TargetCalories != 2866 {
+		t.Errorf("rate/adjust/target = %v/%v/%v, want 0.25/200/2866", got.WeeklyRateKG, got.DailyAdjustmentKcal, got.TargetCalories)
+	}
+	// +5 kg at 0.25 kg/week.
+	if got.TimeframeWeeks != 20 {
+		t.Errorf("timeframe = %v weeks, want 20", got.TimeframeWeeks)
 	}
 	if len(got.Warnings) != 0 {
 		t.Errorf("unexpected warnings %v", got.Warnings)
@@ -72,43 +77,74 @@ func TestFemaleBMRAndActivityLevels(t *testing.T) {
 func TestCutDeficitAndFloor(t *testing.T) {
 	in := Input{
 		Gender: models.GenderFemale, Age: 28, HeightCM: 168, CurrentWeightKG: 62,
-		ActivityLevel: models.ActivityModerate, Goal: models.GoalCut, TargetWeightKG: 58, TimeframeWeeks: 8,
+		ActivityLevel: models.ActivityModerate, Goal: models.GoalCut, TargetWeightKG: 58,
 	}
 	got, err := Calculate(in)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 0.5 kg/week loss -> -550 kcal/day.
-	if got.WeeklyRateKG != -0.5 || got.DailyAdjustmentKcal != -550 || got.TargetCalories != got.TDEE-550 {
-		t.Errorf("cut: rate %v adjust %v target %v (TDEE %v)", got.WeeklyRateKG, got.DailyAdjustmentKcal, got.TargetCalories, got.TDEE)
+	if got.WeeklyRateKG != -0.5 || got.DailyAdjustmentKcal != -550 || got.TargetCalories != got.TDEE-550 || got.TimeframeWeeks != 8 {
+		t.Errorf("cut: rate %v adjust %v target %v (TDEE %v) weeks %v", got.WeeklyRateKG, got.DailyAdjustmentKcal, got.TargetCalories, got.TDEE, got.TimeframeWeeks)
 	}
 
-	// An aggressive cut is clamped to the safety floor and flagged.
-	in.TargetWeightKG, in.TimeframeWeeks, in.ActivityLevel = 50, 4, models.ActivitySedentary
+	// A cut that would go below the safety floor is clamped and flagged.
+	in.Age, in.HeightCM, in.CurrentWeightKG, in.TargetWeightKG, in.ActivityLevel = 70, 150, 45, 42, models.ActivitySedentary
 	got, err = Calculate(in)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.TargetCalories != MinCaloriesFemale || len(got.Warnings) != 2 {
-		t.Errorf("aggressive cut: target %v warnings %v, want floor %v + pace and floor warnings", got.TargetCalories, got.Warnings, MinCaloriesFemale)
+	if got.TargetCalories != MinCaloriesFemale || len(got.Warnings) != 1 {
+		t.Errorf("floored cut: target %v warnings %v, want floor %v + one floor warning", got.TargetCalories, got.Warnings, MinCaloriesFemale)
 	}
 }
 
-// US-03 scenario 2: 10 kg in 2 weeks is accepted with an advisory warning;
-// exactly 0.5 kg/week is the boundary and is not flagged.
-func TestPaceWarningBoundary(t *testing.T) {
-	in := maleBulk()
-	in.TargetWeightKG, in.TimeframeWeeks = 80, 2
-	got, err := Calculate(in)
-	if err != nil {
-		t.Fatal(err)
+// US-03 scenario 1: the rate is fixed per direction, inside 0.25-0.5 kg/week,
+// however far or close the target is, so there is no pace to warn about.
+func TestFixedHealthyRates(t *testing.T) {
+	for _, tc := range []struct {
+		goal            models.Goal
+		current, target float64
+		rate            float64
+	}{
+		{models.GoalBulk, 70, 70.5, 0.25},
+		{models.GoalBulk, 70, 80, 0.25},
+		{models.GoalCut, 90, 89, -0.5},
+		{models.GoalCut, 90, 70, -0.5},
+		{models.GoalMaintain, 70, 70, 0},
+	} {
+		in := maleBulk()
+		in.Goal, in.CurrentWeightKG, in.TargetWeightKG = tc.goal, tc.current, tc.target
+		got, err := Calculate(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.WeeklyRateKG != tc.rate || len(got.Warnings) != 0 {
+			t.Errorf("%s %v->%v: rate %v warnings %v, want %v and none", tc.goal, tc.current, tc.target, got.WeeklyRateKG, got.Warnings, tc.rate)
+		}
+		if r := math.Abs(got.WeeklyRateKG); tc.goal != models.GoalMaintain && (r < 0.25 || r > 0.5) {
+			t.Errorf("%s rate %v outside the healthy 0.25-0.5 kg/week range", tc.goal, r)
+		}
 	}
-	if len(got.Warnings) != 1 {
-		t.Fatalf("expected one pace warning, got %v", got.Warnings)
-	}
-	in.TargetWeightKG, in.TimeframeWeeks = 72, 4 // exactly 0.5 kg/week
-	if got, _ := Calculate(in); len(got.Warnings) != 0 {
-		t.Errorf("0.5 kg/week should not warn: %v", got.Warnings)
+}
+
+// US-03 scenario 2: 72.5 -> 75 kg (+2.5 kg) at 0.25 kg/week is ~10 weeks.
+func TestTimeframeDerivedFromWeightDifference(t *testing.T) {
+	for _, tc := range []struct {
+		goal            models.Goal
+		current, target float64
+		weeks           int
+	}{
+		{models.GoalBulk, 72.5, 75, 10},
+		{models.GoalBulk, 70.1, 72.3, 9}, // 8.8 weeks rounds up, despite float noise
+		{models.GoalBulk, 70, 70.1, 1},
+		{models.GoalCut, 80, 75, 10},
+		{models.GoalCut, 80, 79.6, 1},
+		{models.GoalMaintain, 70, 70, 0},
+	} {
+		if got := TimeframeWeeks(tc.goal, tc.current, tc.target); got != tc.weeks {
+			t.Errorf("%s %v->%v: %v weeks, want %v", tc.goal, tc.current, tc.target, got, tc.weeks)
+		}
 	}
 }
 
@@ -136,9 +172,7 @@ func TestValidationBoundaries(t *testing.T) {
 		{"bulk target below current", func(i *Input) { i.TargetWeightKG = 65 }, "targetWeightKg"},
 		{"bulk target equal current", func(i *Input) { i.TargetWeightKG = 70 }, "targetWeightKg"},
 		{"cut target above current", func(i *Input) { i.Goal, i.TargetWeightKG = models.GoalCut, 75 }, "targetWeightKg"},
-		{"zero weeks", func(i *Input) { i.TimeframeWeeks = 0 }, "timeframeWeeks"},
-		{"too many weeks", func(i *Input) { i.TimeframeWeeks = MaxWeeks + 1 }, "timeframeWeeks"},
-		{"maintain ignores target", func(i *Input) { i.Goal, i.TargetWeightKG, i.TimeframeWeeks = models.GoalMaintain, 0, 0 }, ""},
+		{"maintain ignores target", func(i *Input) { i.Goal, i.TargetWeightKG = models.GoalMaintain, 0 }, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
