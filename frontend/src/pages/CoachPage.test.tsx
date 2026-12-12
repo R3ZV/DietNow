@@ -148,23 +148,19 @@ describe('Coach screen (US-14, issue #75)', () => {
     await waitFor(() => expect(posted(fetchMock)).toEqual([]));
   });
 
-  it('starts a new chat after the user confirms', async () => {
+  it('starts a new chat in one tap, without asking', async () => {
     const fetchMock = mockCoach([
       { id: 1, role: 'user', content: 'Dinner idea?', createdAt: '' },
       { id: 2, role: 'assistant', content: 'Grilled salmon with rice.', createdAt: '' },
     ], () => streamed([]));
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const confirm = vi.spyOn(window, 'confirm');
     renderPage('/chat', <CoachPage />);
-    const deletes = () => fetchMock.mock.calls.filter(([url, init]) => url === '/api/coach/messages' && init?.method === 'DELETE');
 
     fireEvent.click(await screen.findByRole('button', { name: 'New chat' }));
-    expect(screen.getByText('Grilled salmon with rice.')).toBeInTheDocument(); // cancelled
-    expect(deletes()).toHaveLength(0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     await waitFor(() => expect(screen.queryByText('Grilled salmon with rice.')).not.toBeInTheDocument());
-    expect(deletes()).toHaveLength(1);
-    expect(confirm).toHaveBeenLastCalledWith(expect.stringContaining('saved recipes stay in Favorites'));
+    expect(fetchMock.mock.calls.filter(([url, init]) => url === '/api/coach/messages' && init?.method === 'DELETE')).toHaveLength(1);
+    expect(confirm).not.toHaveBeenCalled();
     expect(screen.queryByRole('button', { name: 'New chat' })).not.toBeInTheDocument(); // nothing to clear
   });
 
