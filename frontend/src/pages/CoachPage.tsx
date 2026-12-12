@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage } from '../api/coach';
+import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage, type Step } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
 import { RecipeCard } from '../components/RecipeCard';
+import { ToolSteps } from '../components/ToolSteps';
 import './CoachPage.css';
 
 /** A message not saved yet: the question just sent, or the answer streaming in. */
@@ -23,11 +24,16 @@ const MAX_CHARS = 1000;
 // two streamed pieces, and cleans answers saved earlier.
 const withoutBold = (text: string) => text.replace(/\*\*/g, '');
 
+/** Puts a tool call in the list: a done step replaces its running one (same id). */
+const withStep = (steps: Step[] = [], step: Step) =>
+  steps.some((s) => s.id === step.id) ? steps.map((s) => (s.id === step.id ? step : s)) : [...steps, step];
+
 /**
  * The Coach tab (US-14, mock section 6): a chat with the AI nutrition assistant.
  * The conversation is loaded from the server, so it is still there after leaving
- * the tab; answers appear word by word while the model writes them, and a
- * suggested recipe comes as a card to log or save (US-16).
+ * the tab; answers appear word by word while the model writes them, after the
+ * tool calls it makes (shown live, then folded), and a suggested recipe comes
+ * as a card to log or save (US-16).
  */
 export function CoachPage() {
   const navigate = useNavigate();
@@ -66,11 +72,15 @@ export function CoachPage() {
     setError(null);
     setDraft('');
     setBubbles((all) => [...all, unsaved('user', text), unsaved('assistant', '')]);
+    // The answer streaming in is always the last bubble.
+    const updateLast = (change: (last: ChatMessage) => ChatMessage) =>
+      setBubbles((all) => [...all.slice(0, -1), change(all[all.length - 1])]);
     try {
-      const answer = await askCoach(text, (piece) =>
-        setBubbles((all) => [...all.slice(0, -1), unsaved('assistant', all[all.length - 1].content + piece)]),
-      );
-      setBubbles((all) => [...all.slice(0, -1), answer]); // now with its id and recipe card
+      const answer = await askCoach(text, {
+        onText: (piece) => updateLast((last) => ({ ...last, content: last.content + piece })),
+        onStep: (step) => updateLast((last) => ({ ...last, steps: withStep(last.steps, step) })),
+      });
+      updateLast((last) => ({ ...answer, steps: last.steps })); // now with its id and recipe card
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         navigate('/login', { replace: true });
@@ -118,7 +128,12 @@ export function CoachPage() {
           ? <p key={i} className="msg user">{bubble.content}</p>
           : (
             <div key={i} className="msg ai">
-              {(bubble.content || !bubble.recipe) && <p>{withoutBold(bubble.content) || '…'}</p>}
+              {bubble.steps && <ToolSteps steps={bubble.steps} live={bubble.id === 0} />}
+              {bubble.content
+                ? <p>{withoutBold(bubble.content)}</p>
+                : bubble.id === 0 && !bubble.steps?.some((s) => !s.done) && (
+                  <span className="typing" role="status" aria-label="Coach is typing"><i /><i /><i /></span>
+                )}
               {bubble.recipe && <RecipeCard id={bubble.id} recipe={bubble.recipe} saved={Boolean(bubble.savedAt)} />}
             </div>
           ))}
