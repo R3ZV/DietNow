@@ -257,6 +257,50 @@ func TestCoachDailyLimit(t *testing.T) {
 	}
 }
 
+// New chat: the chat screen and the model start empty. Saved recipes stay in
+// Favorites, and the daily limit still counts the earlier questions.
+func TestCoachNewChat(t *testing.T) {
+	model := &fakeModel{reply: "ok"}
+	e := setup(t, withCoach(model))
+	alice, bob := e.newClient(), e.newClient()
+	aliceID := alice.register(e.uniqueEmail("newchat-a"))
+	bobID := bob.register(e.uniqueEmail("newchat-b"))
+	e.seedChat(aliceID, 2*coach.DailyLimit-2) // one question left today
+	e.seedChat(bobID, 2)
+	now := time.Now()
+	card := models.ChatMessage{UserID: aliceID, Role: "assistant", Content: "Here.", Recipe: []byte(`{"name":"Kept"}`), SavedAt: &now}
+	if err := e.db.Create(&card).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	res, body := alice.do("DELETE", "/api/coach/messages", nil)
+	expectStatus(t, res, http.StatusNoContent, body)
+	if got := alice.history(); len(got) != 0 {
+		t.Fatalf("the chat must start empty: %v", got)
+	}
+	if len(bob.history()) != 2 {
+		t.Fatal("bob's conversation must stay")
+	}
+	res, body = alice.do("GET", "/api/coach/saved", nil)
+	expectStatus(t, res, http.StatusOK, body)
+	if list := body["messages"].([]any); len(list) != 1 {
+		t.Fatalf("saved recipes must stay in Favorites: %v", list)
+	}
+
+	if a := alice.ask("hi"); a.status != http.StatusOK {
+		t.Fatalf("answer %+v", a)
+	}
+	if sent := model.calls[0]; len(sent) != 2 || strings.Contains(sent[0].Content, "Recipe cards shown earlier") {
+		t.Fatalf("the model must see only the system prompt and the new question: %+v", sent)
+	}
+	if len(alice.history()) != 2 {
+		t.Fatal("the new exchange must show in the chat")
+	}
+	if a := alice.ask("again"); a.status != http.StatusTooManyRequests {
+		t.Fatalf("status %d: a new chat must not reset the daily limit", a.status)
+	}
+}
+
 func TestCoachModelFailureSavesNothing(t *testing.T) {
 	e := setup(t, withCoach(&fakeModel{err: errors.New("groq down")}))
 	c := e.newClient()
