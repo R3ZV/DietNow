@@ -86,7 +86,6 @@ export function CoachPage() {
   }
 
   async function newChat() {
-    if (!window.confirm('Start a new chat? The Coach forgets this conversation; saved recipes stay in Favorites.')) return;
     try {
       await clearCoachMessages();
       setBubbles([]);
