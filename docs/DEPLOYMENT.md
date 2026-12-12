@@ -122,6 +122,7 @@ the `*.example` templates, and `.dockerignore` keeps them out of images.
 | Database password / connection | **Render** (generated with the database) | the web service, via `fromDatabase` |
 | `RENDER_DEPLOY_HOOK_URL` | **GitHub → Settings → Environments → `staging` → secrets** | deploy workflow (triggers deploys and rollbacks) |
 | `SMOKE_EMAIL`, `SMOKE_PASSWORD` | **GitHub environment `staging` secrets** | deploy workflow's smoke test |
+| `GROQ_API_KEY` | **Render → `dietnow-staging` → Environment** (declared with `sync: false` in render.yaml) | the API, for the Coach chat (free key from console.groq.com); without it the Coach answers 503 |
 | GHCR push | built-in `GITHUB_TOKEN` (`packages: write`) | deploy workflow |
 | GHCR pull (only if the package is private) | **Render → Account → Registry credentials** `ghcr-dietnow` (a GitHub PAT with `read:packages`) | Render pulling the image |
 

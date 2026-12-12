@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dietnow/backend/internal/auth"
+	"github.com/dietnow/backend/internal/coach"
 	"github.com/dietnow/backend/internal/repository"
 	"gorm.io/gorm"
 )
@@ -34,6 +35,9 @@ type Deps struct {
 	AllowedOrigins []string
 	// StaticDir, when set, serves the built frontend for every non-/api path.
 	StaticDir string
+	// Coach answers the chat (US-14). Nil when GROQ_API_KEY is not set;
+	// the chat endpoint then answers 503.
+	Coach coach.Model
 }
 
 // NewRouter builds the root handler. All API routes live under /api.
@@ -71,15 +75,18 @@ type server struct {
 	foods    *repository.FoodRepository
 	meals    *repository.MealEntryRepository
 	weights  *repository.WeightLogRepository
+	chats    *repository.ChatMessageRepository
+	coach    coach.Model
 }
 
 func registerAppRoutes(mux *http.ServeMux, d Deps) {
-	s := &server{log: d.Logger, auth: d.Auth}
+	s := &server{log: d.Logger, auth: d.Auth, coach: d.Coach}
 	if d.DB != nil {
 		s.profiles = repository.NewProfileRepository(d.DB)
 		s.foods = repository.NewFoodRepository(d.DB)
 		s.meals = repository.NewMealEntryRepository(d.DB)
 		s.weights = repository.NewWeightLogRepository(d.DB)
+		s.chats = repository.NewChatMessageRepository(d.DB)
 	}
 	available := d.DB != nil && d.Auth != nil
 
@@ -117,6 +124,15 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	// Weight history (US-12).
 	route("GET /api/weights", s.listWeights, true)
 	route("PUT /api/weights/{date}", s.putWeight, true)
+
+	// Coach chat (US-14) and its recipe cards (US-16).
+	route("GET /api/coach/messages", s.listCoachMessages, true)
+	route("POST /api/coach/messages", s.askCoach, true)
+	route("DELETE /api/coach/messages", s.newCoachChat, true)
+	route("POST /api/coach/messages/{id}/log", s.logCoachRecipe, true)
+	route("PUT /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
+	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
+	route("GET /api/coach/saved", s.listSavedRecipes, true)
 }
 
 type healthResponse struct {

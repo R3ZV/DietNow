@@ -59,6 +59,11 @@ func (r *MealEntryRepository) Create(ctx context.Context, e *models.MealEntry) e
 	return r.db.WithContext(ctx).Create(e).Error
 }
 
+// CreateAll inserts several entries in one INSERT: all of them or none.
+func (r *MealEntryRepository) CreateAll(ctx context.Context, entries []models.MealEntry) error {
+	return r.db.WithContext(ctx).Create(&entries).Error
+}
+
 // UpdatePortion changes a portion and re-freezes the macro snapshot. The WHERE
 // carries BOTH id AND user_id, so a user can never mutate another user's row —
 // a mismatched owner updates zero rows and returns ErrNotFound.
