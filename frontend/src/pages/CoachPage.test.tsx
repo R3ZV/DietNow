@@ -6,21 +6,26 @@ import { CoachPage } from './CoachPage';
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 
-/** The Coach's NDJSON answer, in 7-byte chunks so lines and letters split across reads. */
-const events = (...lines: unknown[]) => {
-  const bytes = new TextEncoder().encode(lines.map((line) => JSON.stringify(line) + '\n').join(''));
+type Event = [name: string, data: unknown];
+
+/** One server-sent event, as the backend writes it. */
+const sse = ([name, data]: Event) => `event: ${name}\ndata: ${JSON.stringify(data)}\n\n`;
+
+/** The Coach's answer as server-sent events, in 7-byte chunks so events and letters split across reads. */
+const events = (...list: Event[]) => {
+  const bytes = new TextEncoder().encode(list.map(sse).join(''));
   return new Response(new ReadableStream({
     start(controller) {
       for (let i = 0; i < bytes.length; i += 7) controller.enqueue(bytes.slice(i, i + 7));
       controller.close();
     },
-  }), { status: 200, headers: { 'Content-Type': 'application/x-ndjson' } });
+  }), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
 };
 
 /** A whole answer: its text in pieces, then the saved message (with `saved` fields). */
 const streamed = (pieces: string[], saved: object = {}) =>
-  events(...pieces.map((text) => ({ text })),
-    { done: { id: 99, role: 'assistant', content: pieces.join(''), createdAt: '', ...saved } });
+  events(...pieces.map((text): Event => ['text', { text }]),
+    ['done', { id: 99, role: 'assistant', content: pieces.join(''), createdAt: '', ...saved }]);
 
 const recipe = {
   name: 'Oat and chicken bowl', mealType: 'dinner', minutes: 15,
@@ -105,7 +110,7 @@ describe('Coach screen (US-14, issue #75)', () => {
   });
 
   it('drops an answer that fails midway and gives the question back', async () => {
-    mockCoach([], () => events({ text: 'Let me check ă' }, { error: 'the Coach could not finish, try again' }));
+    mockCoach([], () => events(['text', { text: 'Let me check ă' }], ['error', { error: 'the Coach could not finish, try again' }]));
     renderPage('/chat', <CoachPage />);
 
     const input = await screen.findByRole('textbox', { name: 'Message the Coach' });
@@ -137,6 +142,36 @@ describe('Coach screen (US-14, issue #75)', () => {
 
     expect(await screen.findByRole('article', { name: 'Oat and chicken bowl' })).toBeInTheDocument();
     expect(screen.getByText('Here you go.')).toBeInTheDocument();
+  });
+
+  it('shows each tool call while it runs, then folds them into one line', async () => {
+    let server!: ReadableStreamDefaultController<Uint8Array>;
+    const send = (...list: Event[]) => server.enqueue(new TextEncoder().encode(list.map(sse).join('')));
+    mockCoach([], () => new Response(new ReadableStream({ start: (c) => { server = c; } }),
+      { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
+    renderPage('/chat', <CoachPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Recipe from my fridge' }));
+
+    send(['tool', { id: 'c1', name: 'search_foods', input: 'chicken breast', done: false, ok: false }]);
+    const search = await screen.findByRole('listitem');
+    expect(search).toHaveTextContent('Searching chicken breast');
+
+    send(['tool', { id: 'c1', name: 'search_foods', input: 'chicken breast', done: true, ok: true, result: '5 foods' }],
+      ['tool', { id: 'c2', name: 'show_recipe', input: 'Lemon chicken', done: false, ok: false }]);
+    await waitFor(() => expect(screen.getAllByRole('listitem')).toHaveLength(2));
+    const [found, building] = screen.getAllByRole('listitem');
+    expect(found).toHaveTextContent('Searched chicken breast 5 foods');
+    expect(building).toHaveTextContent('Making the recipe card Lemon chicken');
+
+    send(['tool', { id: 'c2', name: 'show_recipe', input: 'Lemon chicken', done: true, ok: true, result: '572 kcal' }],
+      ['text', { text: 'A light dinner.' }],
+      ['done', { id: 99, role: 'assistant', content: 'A light dinner.', createdAt: '', recipe, savedAt: null }]);
+    server.close();
+
+    const summary = await screen.findByText('1 food search · recipe card');
+    expect(summary.closest('details')).not.toHaveAttribute('open'); // folded once the answer is in
+    expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Recipe card Lemon chicken 572 kcal');
+    expect(screen.getByText('A light dinner.')).toBeInTheDocument();
   });
 
   it('does not send an empty question', async () => {
