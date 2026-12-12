@@ -155,7 +155,7 @@ func TestCoachIsOffWithoutAKey(t *testing.T) {
 	c := e.newClient()
 	c.register(e.uniqueEmail("coach-off"))
 	if a := c.ask("hi"); a.status != http.StatusServiceUnavailable {
-		t.Fatalf("status %d, want 503 when OPENAI_API_KEY is not set", a.status)
+		t.Fatalf("status %d, want 503 when GROQ_API_KEY is not set", a.status)
 	}
 }
 
@@ -258,7 +258,7 @@ func TestCoachDailyLimit(t *testing.T) {
 }
 
 func TestCoachModelFailureSavesNothing(t *testing.T) {
-	e := setup(t, withCoach(&fakeModel{err: errors.New("openai down")}))
+	e := setup(t, withCoach(&fakeModel{err: errors.New("groq down")}))
 	c := e.newClient()
 	c.register(e.uniqueEmail("coach-fail"))
 
@@ -280,7 +280,7 @@ func recipeArgs(name string, foodID any, grams float64, meal string) map[string]
 func TestCoachFailureMidAnswerSavesNothing(t *testing.T) {
 	checking := calls("search_foods", map[string]any{"query": "oats"})
 	checking.Content = "Let me check. "
-	e := setup(t, withCoach(&fakeModel{script: []coach.Message{checking}, err: errors.New("openai down")}))
+	e := setup(t, withCoach(&fakeModel{script: []coach.Message{checking}, err: errors.New("groq down")}))
 	c := e.newClient()
 	c.register(e.uniqueEmail("coach-midfail"))
 

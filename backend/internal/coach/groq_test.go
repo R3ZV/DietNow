@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/dietnow/backend/internal/coach"
 )
 
-// fakeOpenAI answers like the chat completions endpoint and records the request.
-func fakeOpenAI(t *testing.T, status int, events ...string) (*coach.OpenAI, *map[string]any) {
+// fakeGroq answers like the chat completions endpoint and records the request.
+func fakeGroq(t *testing.T, status int, events ...string) (*coach.Groq, *map[string]any) {
 	t.Helper()
 	got := map[string]any{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -28,7 +29,7 @@ func fakeOpenAI(t *testing.T, status int, events ...string) (*coach.OpenAI, *map
 		}
 	}))
 	t.Cleanup(srv.Close)
-	m := coach.NewOpenAI("test-key")
+	m := coach.NewGroq("test-key")
 	m.URL = srv.URL
 	return m, &got
 }
@@ -52,8 +53,8 @@ func toolPiece(index int, id, name, args string) string {
 
 func noText(string) error { return nil }
 
-func TestOpenAIStreamsTheReply(t *testing.T) {
-	m, got := fakeOpenAI(t, http.StatusOK, text("Hel"), text("lo"), "[DONE]")
+func TestGroqStreamsTheReply(t *testing.T) {
+	m, got := fakeGroq(t, http.StatusOK, text("Hel"), text("lo"), "[DONE]")
 	var pieces []string
 	reply, err := m.Stream(context.Background(), []coach.Message{{Role: "user", Content: "hi"}}, nil, func(s string) error {
 		pieces = append(pieces, s)
@@ -70,7 +71,7 @@ func TestOpenAIStreamsTheReply(t *testing.T) {
 	if (*got)["auth"] != "Bearer test-key" {
 		t.Errorf("authorization header = %q", (*got)["auth"])
 	}
-	if body["model"] != "gpt-4o-mini" || body["stream"] != true || body["max_completion_tokens"] != float64(coach.MaxReplyTokens) {
+	if body["model"] != "qwen/qwen3.8-27b" || body["stream"] != true || body["max_completion_tokens"] != float64(coach.MaxReplyTokens) {
 		t.Errorf("unexpected request: %v", body)
 	}
 	// At the default temperature (1) the model answered English questions in
@@ -87,8 +88,8 @@ func TestOpenAIStreamsTheReply(t *testing.T) {
 	}
 }
 
-func TestOpenAIStreamsToolCalls(t *testing.T) {
-	m, got := fakeOpenAI(t, http.StatusOK,
+func TestGroqStreamsToolCalls(t *testing.T) {
+	m, got := fakeGroq(t, http.StatusOK,
 		toolPiece(0, "call_1", "search_foods", `{"que`),
 		toolPiece(0, "", "", `ry":"oats"}`),
 		toolPiece(1, "call_2", "search_foods", `{"query":"milk"}`),
@@ -123,22 +124,24 @@ func TestOpenAIStreamsToolCalls(t *testing.T) {
 	msgs := body["messages"].([]any)
 	call := msgs[1].(map[string]any)["tool_calls"].([]any)[0].(map[string]any)
 	if call["id"] != "call_0" || call["type"] != "function" || call["function"].(map[string]any)["name"] != "search_foods" {
-		t.Errorf("assistant tool call not sent back in OpenAI's shape: %v", call)
+		t.Errorf("assistant tool call not sent back in the OpenAI format: %v", call)
 	}
 	if msgs[2].(map[string]any)["tool_call_id"] != "call_0" {
 		t.Errorf("tool result not linked to its call: %v", msgs[2])
 	}
 }
 
-func TestOpenAIReportsTokenUsage(t *testing.T) {
-	m, got := fakeOpenAI(t, http.StatusOK, text("ok"), `{"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":7}}`, "[DONE]")
-	var in, out int
-	m.OnUsage = func(prompt, completion int) { in, out = prompt, completion }
+func TestGroqReportsTokenUsage(t *testing.T) {
+	// Groq repeats the usage in the last two events; it is billed once.
+	usage := `{"choices":[],"usage":{"prompt_tokens":120,"completion_tokens":7}}`
+	m, got := fakeGroq(t, http.StatusOK, text("ok"), usage, usage, "[DONE]")
+	var in, out, reports int
+	m.OnUsage = func(prompt, completion int) { in, out, reports = prompt, completion, reports+1 }
 	if _, err := m.Stream(context.Background(), nil, nil, noText); err != nil {
 		t.Fatal(err)
 	}
-	if in != 120 || out != 7 {
-		t.Fatalf("usage %d/%d, want 120/7", in, out)
+	if in != 120 || out != 7 || reports != 1 {
+		t.Fatalf("usage %d/%d reported %d times, want 120/7 once", in, out, reports)
 	}
 	opts, _ := (*got)["body"].(map[string]any)["stream_options"].(map[string]any)
 	if opts["include_usage"] != true {
@@ -146,8 +149,8 @@ func TestOpenAIReportsTokenUsage(t *testing.T) {
 	}
 }
 
-func TestOpenAIErrorStatusFails(t *testing.T) {
-	m, _ := fakeOpenAI(t, http.StatusUnauthorized)
+func TestGroqErrorStatusFails(t *testing.T) {
+	m, _ := fakeGroq(t, http.StatusUnauthorized)
 	called := false
 	_, err := m.Stream(context.Background(), nil, nil, func(string) error { called = true; return nil })
 	if err == nil || called {
@@ -155,9 +158,18 @@ func TestOpenAIErrorStatusFails(t *testing.T) {
 	}
 }
 
-func TestOpenAICutOffStreamFails(t *testing.T) {
-	m, _ := fakeOpenAI(t, http.StatusOK, text("Hal"))
+func TestGroqCutOffStreamFails(t *testing.T) {
+	m, _ := fakeGroq(t, http.StatusOK, text("Hal"))
 	if _, err := m.Stream(context.Background(), nil, nil, noText); err == nil {
 		t.Fatal("a stream without [DONE] must not count as a full reply")
+	}
+}
+
+// Groq reports a failed answer as an error event in the stream, then stops.
+func TestGroqErrorEventFails(t *testing.T) {
+	m, _ := fakeGroq(t, http.StatusOK, text("Hi"), `{"error":{"message":"Failed to call a function"}}`)
+	_, err := m.Stream(context.Background(), nil, nil, noText)
+	if err == nil || !strings.Contains(err.Error(), "Failed to call a function") {
+		t.Fatalf("err = %v, want the event's message", err)
 	}
 }

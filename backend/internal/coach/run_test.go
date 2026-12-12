@@ -103,10 +103,48 @@ func TestRunStopsAfterMaxRounds(t *testing.T) {
 }
 
 func TestRunReturnsModelErrors(t *testing.T) {
-	down := errors.New("openai down")
+	down := errors.New("groq down")
 	_, err := coach.Run(context.Background(), &scripted{err: down}, question(), searchTool,
 		func(context.Context, coach.ToolCall) string { return "" }, func(string) error { return nil })
 	if !errors.Is(err, down) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// modelFunc is a Model made of one function, for failure cases.
+type modelFunc func(onDelta func(string) error) (coach.Message, error)
+
+func (f modelFunc) Stream(_ context.Context, _ []coach.Message, _ []coach.Tool, onDelta func(string) error) (coach.Message, error) {
+	return f(onDelta)
+}
+
+// Groq rejects a garbled tool call now and then; asked again, the model gets it right.
+func TestRunRetriesAFailedCallOnce(t *testing.T) {
+	calls := 0
+	m := modelFunc(func(onDelta func(string) error) (coach.Message, error) {
+		if calls++; calls == 1 {
+			return coach.Message{}, errors.New("Failed to call a function")
+		}
+		return say("Eat oats."), onDelta("Eat oats.")
+	})
+	got, err := coach.Run(context.Background(), m, question(), searchTool,
+		func(context.Context, coach.ToolCall) string { return "" }, func(string) error { return nil })
+	if err != nil || got != "Eat oats." || calls != 2 {
+		t.Fatalf("got %q, err %v after %d calls", got, err, calls)
+	}
+}
+
+func TestRunDoesNotRetryAfterText(t *testing.T) {
+	calls := 0
+	m := modelFunc(func(onDelta func(string) error) (coach.Message, error) {
+		calls++
+		_ = onDelta("Eat ")
+		return coach.Message{}, errors.New("connection lost")
+	})
+	var streamed strings.Builder
+	_, err := coach.Run(context.Background(), m, question(), searchTool,
+		func(context.Context, coach.ToolCall) string { return "" }, func(s string) error { streamed.WriteString(s); return nil })
+	if err == nil || calls != 1 || streamed.String() != "Eat " {
+		t.Fatalf("err %v after %d calls, streamed %q: a retry would repeat the text", err, calls, streamed.String())
 	}
 }
