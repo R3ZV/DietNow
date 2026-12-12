@@ -62,14 +62,14 @@ func run(logger *slog.Logger) error {
 		AllowedOrigins: cfg.AllowedOrigins,
 		StaticDir:      cfg.StaticDir,
 	}
-	if cfg.OpenAIKey != "" {
-		model := coach.NewOpenAI(cfg.OpenAIKey)
+	if cfg.GroqKey != "" {
+		model := coach.NewGroq(cfg.GroqKey)
 		model.OnUsage = func(prompt, completion int) {
 			logger.Info("coach tokens", "prompt", prompt, "completion", completion)
 		}
 		deps.Coach = model
 	} else {
-		logger.Warn("OPENAI_API_KEY not set; the Coach chat is off")
+		logger.Warn("GROQ_API_KEY not set; the Coach chat is off")
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

@@ -36,10 +36,10 @@ type Config struct {
 	AutoMigrate bool
 	// ShutdownTimeout bounds graceful shutdown.
 	ShutdownTimeout time.Duration
-	// OpenAIKey (OPENAI_API_KEY) enables the Coach chat. It is a secret: it
+	// GroqKey (GROQ_API_KEY) enables the Coach chat. It is a secret: it
 	// lives only in backend/.env or the hosting platform, never in the
 	// frontend. Empty turns the Coach off.
-	OpenAIKey string
+	GroqKey string
 }
 
 // Addr returns the listen address, e.g. ":8080".
@@ -93,7 +93,7 @@ func Load() (Config, error) {
 		StaticDir:       getenv("STATIC_DIR", ""),
 		AutoMigrate:     autoMigrate,
 		ShutdownTimeout: 10 * time.Second,
-		OpenAIKey:       getenv("OPENAI_API_KEY", ""),
+		GroqKey:         getenv("GROQ_API_KEY", ""),
 	}, nil
 }
 

@@ -68,7 +68,7 @@ services:
       - key: BCRYPT_COST
         value: "12"
       # Coach chat (US-14). Secret: Render asks for the value; it is never in git.
-      - key: OPENAI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
 
 databases:

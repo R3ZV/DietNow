@@ -1,7 +1,8 @@
 // Package coach talks to the language model behind the Coach chat (US-14).
 //
-// Token budget. Every request is billed per token, in and out, so the
-// conversation sent to the model is kept small on purpose:
+// Token budget. Groq's free tier allows a limited number of tokens per minute
+// and per day, in and out, so the conversation sent to the model is kept
+// small on purpose:
 //
 //   - SystemPrompt is short and in English (fewer tokens than Romanian); the
 //     model is told to reply in the language of the latest message (a vague
@@ -18,12 +19,8 @@
 //     short lines, at most 8 foods; earlier recipe cards go back to the model
 //     as one-line notes, not as JSON. A recipe question takes about three
 //     rounds, around 3,000 prompt tokens in all.
-//   - OpenAI.OnUsage reports the tokens of every request; the API logs them,
-//     so the real cost can be checked.
-//
-// OpenAI caches prompts of 1024 tokens and more by itself, billing the cached
-// part at half price. Tool rounds only append to the conversation, so later
-// rounds of a question reuse the earlier ones; no setup is needed.
+//   - Groq.OnUsage reports the tokens of every request; the API logs them,
+//     so the use of Groq's free daily token allowance can be checked.
 package coach
 
 import (
@@ -44,11 +41,11 @@ const (
 const SystemPrompt = `You are DietNow Coach, a nutrition assistant.
 The user's day is below. Keep a meal or snack within 20% of the size it gives, never above what is left, and favor the macros still missing.
 Reply in the language of the user's latest message; if unsure, English. Plain text, no markdown. Be brief: at most 120 words.
-To suggest a meal or recipe: look up each food with its own search_foods call (in English, all at once), then call show_recipe once with grams for each food. Use only results that are truly the food the dish needs, in their plain everyday form (not flour, puffed, dried, juice or rind unless the dish needs it); if one is not found, change the dish, never put another food in its place. Steps may also use water, salt, herbs and spices.
+To suggest a meal or recipe (also when the user only lists foods they have), call the tools first, writing no text: look up each food with its own search_foods call (in English, all at once), then call show_recipe once with grams for each food. Use only results that are truly the food the dish needs, in their plain everyday form (not flour, puffed, dried, juice or rind unless the dish needs it); if one is not found, change the dish, never put another food in its place. Steps may also use water, salt, herbs and spices.
 The app shows the recipe as a card with ingredients, steps and exact nutrition, so do not repeat them. Write your reply only after show_recipe: one or two sentences on why it fits, with its kcal and protein.
 For medical conditions, recommend a professional.`
 
-// Message is one turn of the conversation, in the shape OpenAI expects.
+// Message is one turn of the conversation, in the OpenAI format Groq uses.
 type Message struct {
 	Role       string     `json:"role"` // "system", "user", "assistant" or "tool"
 	Content    string     `json:"content,omitempty"`

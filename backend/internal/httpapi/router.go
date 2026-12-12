@@ -35,7 +35,7 @@ type Deps struct {
 	AllowedOrigins []string
 	// StaticDir, when set, serves the built frontend for every non-/api path.
 	StaticDir string
-	// Coach answers the chat (US-14). Nil when OPENAI_API_KEY is not set;
+	// Coach answers the chat (US-14). Nil when GROQ_API_KEY is not set;
 	// the chat endpoint then answers 503.
 	Coach coach.Model
 }

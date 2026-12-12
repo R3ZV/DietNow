@@ -13,25 +13,28 @@ import (
 	"time"
 )
 
-// OpenAI is the Model backed by OpenAI's chat completions API. It uses plain
-// net/http instead of an SDK: one POST and a line reader are all it needs.
-type OpenAI struct {
+// Groq is the Model backed by Groq's chat completions API (the OpenAI format).
+// Its free tier lets everyone on the team run the Coach with their own key.
+// It uses plain net/http instead of an SDK: one POST and a line reader are
+// all it needs.
+type Groq struct {
 	key    string
 	URL    string // the endpoint; tests point it at a fake server
 	client *http.Client
 
-	// OnUsage, if set, gets the tokens billed for each request.
+	// OnUsage, if set, gets the tokens used by each request.
 	OnUsage func(prompt, completion int)
 }
 
-// gpt-4o-mini: good answers for chat at a very low price per token.
-const openAIModel = "gpt-4o-mini"
+// qwen3.8-27b makes several tool calls at once and follows the prompt; on
+// Groq, gpt-oss-120b sent broken tool calls.
+const groqModel = "qwen/qwen3.8-27b"
 
-// NewOpenAI returns a client that authenticates with key (OPENAI_API_KEY).
-func NewOpenAI(key string) *OpenAI {
-	return &OpenAI{
+// NewGroq returns a client that authenticates with key (GROQ_API_KEY).
+func NewGroq(key string) *Groq {
+	return &Groq{
 		key:    key,
-		URL:    "https://api.openai.com/v1/chat/completions",
+		URL:    "https://api.groq.com/openai/v1/chat/completions",
 		client: &http.Client{Timeout: time.Minute},
 	}
 }
@@ -40,23 +43,24 @@ func NewOpenAI(key string) *OpenAI {
 // lines "data: {json}" with a piece of the reply each, ended by "data: [DONE]".
 // A tool call arrives in fragments keyed by index: the first carries its id
 // and name, the rest only more of the arguments.
-func (o *OpenAI) Stream(ctx context.Context, messages []Message, tools []Tool, onDelta func(string) error) (Message, error) {
-	req, err := o.request(ctx, messages, tools)
+func (g *Groq) Stream(ctx context.Context, messages []Message, tools []Tool, onDelta func(string) error) (Message, error) {
+	req, err := g.request(ctx, messages, tools)
 	if err != nil {
 		return Message{}, err
 	}
-	res, err := o.client.Do(req)
+	res, err := g.client.Do(req)
 	if err != nil {
-		return Message{}, fmt.Errorf("openai: %w", err)
+		return Message{}, fmt.Errorf("groq: %w", err)
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		detail, _ := io.ReadAll(io.LimitReader(res.Body, 512))
-		return Message{}, fmt.Errorf("openai: %s: %s", res.Status, detail)
+		return Message{}, fmt.Errorf("groq: %s: %s", res.Status, detail)
 	}
 
 	var text strings.Builder
 	var calls []ToolCall
+	var usage *tokenUsage // Groq sends it twice; it is reported once, at the end
 	lines := bufio.NewScanner(res.Body)
 	for lines.Scan() {
 		data, ok := strings.CutPrefix(lines.Text(), "data: ")
@@ -64,6 +68,9 @@ func (o *OpenAI) Stream(ctx context.Context, messages []Message, tools []Tool, o
 			continue // blank separator lines
 		}
 		if data == "[DONE]" {
+			if usage != nil && g.OnUsage != nil {
+				g.OnUsage(usage.Prompt, usage.Completion)
+			}
 			return Message{Role: "assistant", Content: text.String(), ToolCalls: calls}, nil
 		}
 		var chunk struct {
@@ -76,16 +83,19 @@ func (o *OpenAI) Stream(ctx context.Context, messages []Message, tools []Tool, o
 					} `json:"tool_calls"`
 				} `json:"delta"`
 			} `json:"choices"`
-			Usage *struct {
-				Prompt     int `json:"prompt_tokens"`
-				Completion int `json:"completion_tokens"`
-			} `json:"usage"`
+			Usage *tokenUsage `json:"usage"`
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
 		}
 		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
-			return Message{}, fmt.Errorf("openai: unreadable event: %w", err)
+			return Message{}, fmt.Errorf("groq: unreadable event: %w", err)
 		}
-		if chunk.Usage != nil && o.OnUsage != nil {
-			o.OnUsage(chunk.Usage.Prompt, chunk.Usage.Completion)
+		if chunk.Error != nil {
+			return Message{}, fmt.Errorf("groq: %s", chunk.Error.Message)
+		}
+		if chunk.Usage != nil {
+			usage = chunk.Usage
 		}
 		for _, c := range chunk.Choices {
 			for _, piece := range c.Delta.ToolCalls {
@@ -94,7 +104,7 @@ func (o *OpenAI) Stream(ctx context.Context, messages []Message, tools []Tool, o
 					continue
 				}
 				if piece.Index < 0 || piece.Index > len(calls) {
-					return Message{}, fmt.Errorf("openai: tool call index %d out of order", piece.Index)
+					return Message{}, fmt.Errorf("groq: tool call index %d out of order", piece.Index)
 				}
 				calls[piece.Index].Function.Arguments += piece.Function.Arguments
 			}
@@ -108,16 +118,21 @@ func (o *OpenAI) Stream(ctx context.Context, messages []Message, tools []Tool, o
 		}
 	}
 	if err := lines.Err(); err != nil {
-		return Message{}, fmt.Errorf("openai: %w", err)
+		return Message{}, fmt.Errorf("groq: %w", err)
 	}
-	return Message{}, errors.New("openai: reply was cut off before [DONE]")
+	return Message{}, errors.New("groq: reply was cut off before [DONE]")
+}
+
+type tokenUsage struct {
+	Prompt     int `json:"prompt_tokens"`
+	Completion int `json:"completion_tokens"`
 }
 
 // request builds the POST. Tools are sent only when there are some, as strict
-// functions so the arguments always match their schema.
-func (o *OpenAI) request(ctx context.Context, messages []Message, tools []Tool) (*http.Request, error) {
+// functions; the tools still check every argument they get.
+func (g *Groq) request(ctx context.Context, messages []Message, tools []Tool) (*http.Request, error) {
 	payload := map[string]any{
-		"model":                 openAIModel,
+		"model":                 groqModel,
 		"messages":              messages,
 		"max_completion_tokens": MaxReplyTokens,
 		// Low, so it stays on the user's language and the tool results; at the
@@ -139,11 +154,11 @@ func (o *OpenAI) request(ctx context.Context, messages []Message, tools []Tool) 
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, o.URL, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, g.URL, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+o.key)
+	req.Header.Set("Authorization", "Bearer "+g.key)
 	req.Header.Set("Content-Type", "application/json")
 	return req, nil
 }
