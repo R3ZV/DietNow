@@ -1,0 +1,36 @@
+/* Coach chat (mock section 6), ported from design/mockups styles.css. */
+/* Messenger layout: only the conversation scrolls; prompts and input stay at the bottom. */
+.coach { display: flex; flex-direction: column; height: 100%; }
+.coach-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0 1rem; }
+.coach-head h1 { margin: 0; font-size: 1.6rem; }
+.coach-head span { font-size: 0.85rem; }
+.app-main .coach-head button { border: 1px solid var(--border); border-radius: 999px; padding: 0.35rem 0.8rem; background: transparent; color: var(--accent); font-size: 0.8rem; font-weight: 600; }
+
+.chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
+.msg { max-width: 88%; margin: 0; padding: 0.75rem 0.95rem; border-radius: 16px; font-size: 0.9rem; line-height: 1.45; white-space: pre-wrap; }
+.msg.user { align-self: flex-end; background: var(--accent); color: #0a1c10; font-weight: 600; }
+.msg.ai { align-self: flex-start; background: var(--surface); border: 1px solid var(--border); }
+.msg.ai p { margin: 0; }
+
+.quick-prompts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1rem 0 0; }
+.app-main .quick-prompts button {
+  border: none;
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.chat-input { display: flex; gap: 0.5rem; padding: 0.75rem 0 0; }
+.app-main .chat-input input { flex: 1; padding: 0.7rem 0.95rem; border-radius: 999px; background: var(--surface); }
+.app-main .chat-input button { border: none; border-radius: 999px; padding: 0.7rem 1rem; background: var(--accent); color: #0a1c10; font-weight: 700; }
+
+/* Three dots while the Coach thinks and nothing else shows yet. */
+.typing { display: inline-flex; gap: 4px; padding: 0.3rem 0; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: typing 1.2s infinite ease-in-out; }
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes typing { 0%, 60%, 100% { opacity: 0.3; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .typing i { animation: none; } }

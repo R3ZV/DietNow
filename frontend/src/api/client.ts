@@ -33,13 +33,15 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers: { Accept: 'application/json', ...init?.headers },
   });
 
-  const body: unknown = await res.json().catch(() => null);
+  if (!res.ok) throw await toApiError(res);
+  return (await res.json().catch(() => null)) as T;
+}
 
-  if (!res.ok) {
-    const err = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)?.error;
-    throw new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? res.statusText, err?.fields);
-  }
-  return body as T;
+/** Reads the error envelope of a failed response into an ApiError. */
+export async function toApiError(res: Response) {
+  const body: unknown = await res.json().catch(() => null);
+  const err = (body as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | null)?.error;
+  return new ApiError(res.status, err?.code ?? 'http_error', err?.message ?? res.statusText, err?.fields);
 }
 
 export interface HealthResponse {
