@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 import { WeightProgress } from './WeightProgress';
+import { fourWeekTrend, progressToTarget } from './weightTrend';
 import type { WeighIn } from '../api/tracker';
 
 const entries = [
@@ -8,9 +9,9 @@ const entries = [
   { loggedOn: '2026-11-15', weightKg: 73.4 },
   { loggedOn: '2026-11-16', weightKg: 74 },
 ];
-function show(day: string, logs: WeighIn[], startingWeightKg = 72.5, accountCreatedOn = '2026-01-01') {
+function show(day: string, logs: WeighIn[], startingWeightKg = 72.5, accountCreatedOn = '2026-01-01', goal = 'bulk') {
   const fetch = vi.fn(async (url: string) => Response.json(url.startsWith('/api/weights?')
-    ? { entries: logs } : { profile: { startingWeightKg, targetWeightKg: 75 } }));
+    ? { entries: logs } : { profile: { startingWeightKg, goal, targetWeightKg: 75 } }));
   vi.stubGlobal('fetch', fetch);
   render(<WeightProgress today="2026-11-16" day={day} accountCreatedOn={accountCreatedOn} />);
   return fetch;
@@ -39,13 +40,64 @@ it('highlights the latest available point on Today even before logging today', a
   expect(await screen.findByRole('slider')).toHaveAttribute('aria-valuenow', '28');
 });
 
-it.each([0, 1])('shows the graph and baseline even with %i points', async count => {
-  show('2026-11-16', entries.slice(0, count));
-  expect(await screen.findByRole('slider')).toBeVisible();
-  const line = screen.getByText('Baseline 72.5 kg').parentElement!.querySelector('line')!;
-  expect(line).toHaveAttribute('y1', line.getAttribute('y2'));
-  expect(line.getAttribute('x1')).not.toBe(line.getAttribute('x2'));
-  expect(screen.getByRole('slider').querySelectorAll('circle')).toHaveLength(count);
+describe('US-13 weight chart', () => {
+  it('Scenario 1: renders Y-axis labels, gridlines and the dashed baseline at the onboarding weight', async () => {
+    show('2026-11-16', entries);
+    const chart = await screen.findByRole('slider');
+    const labels = [...chart.querySelectorAll('text')].map(t => t.textContent);
+    expect(labels).toEqual(expect.arrayContaining(['72.5', '73.0', '73.5', '74.0']));
+    expect(chart.querySelectorAll('line[stroke="var(--border)"]').length).toBeGreaterThan(3);
+    const baseline = screen.getByText('Baseline 72.5 kg').parentElement!.querySelector('line')!;
+    expect(baseline).toHaveAttribute('stroke-dasharray');
+    expect(baseline).toHaveAttribute('y1', baseline.getAttribute('y2'));
+  });
+
+  it('shows the 4-week change, weekly rate and target', async () => {
+    show('2026-11-16', entries);
+    expect(await screen.findByTestId('stat-change')).toHaveTextContent('+1.5 kg');
+    expect(screen.getByTestId('stat-rate')).toHaveTextContent('+0.38');
+    expect(screen.getByTestId('stat-target')).toHaveTextContent('75 kg');
+  });
+
+  it("Scenario 2: a past day's point is highlighted instead of today's", async () => {
+    show('2026-11-15', entries);
+    const chart = await screen.findByRole('slider');
+    const radii = [...chart.querySelectorAll('circle')].map(c => c.getAttribute('r'));
+    expect(radii).toEqual(['2.5', '5', '2.5']); // 19 Oct, 15 Nov (viewed), 16 Nov (today)
+  });
+
+  it('Scenario 3: baseline 72.5, target 75, current 73.4 shows 36% to target', async () => {
+    show('2026-11-15', entries);
+    expect(await screen.findByTestId('goal-progress')).toHaveTextContent('36% to target');
+    expect(screen.getByRole('progressbar', { name: 'Progress to target weight' })).toHaveAttribute('value', '36');
+  });
+
+  it('shows no goal progress for a maintenance goal', async () => {
+    show('2026-11-16', entries, 72.5, '2026-01-01', 'maintain');
+    expect(await screen.findByTestId('stat-target')).toHaveTextContent('Maintain');
+    expect(screen.queryByTestId('goal-progress')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [0, 'Log your first weigh-in to start your chart'],
+    [1, 'Log one more weigh-in to see your trend'],
+  ])('Scenario 4: with %i weigh-ins an empty state prompts the first log', async (count, prompt) => {
+    show('2026-11-16', count ? entries.slice(-1) : []);
+    expect(await screen.findByTestId('weight-empty')).toHaveTextContent(prompt);
+    expect(screen.getByText('Baseline 72.5 kg')).toBeVisible();
+    expect(screen.queryByRole('slider')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('stat-change')).not.toBeInTheDocument();
+  });
+
+  it('calculates progress and trends', () => {
+    expect(progressToTarget(72.5, 75, 73.4)).toBe(36);
+    expect(progressToTarget(72.5, 75, 71)).toBe(0);
+    expect(progressToTarget(72.5, 75, 76)).toBe(100);
+    expect(progressToTarget(80, 70, 77.5)).toBe(25);
+    // Only the 4 weeks up to the viewed day count.
+    expect(fourWeekTrend(entries, '2026-11-15')).toEqual({ change: 73.4 - 72.5, perWeek: (73.4 - 72.5) / 27 * 7 });
+    expect(fourWeekTrend(entries, '2026-10-19')).toBeUndefined();
+  });
 });
 
 it('inspects exact dates and navigates to an earlier window and back', async () => {
@@ -54,7 +106,7 @@ it('inspects exact dates and navigates to an earlier window and back', async () 
   expect(screen.getByText('Sun, Nov 15')).toBeVisible();
   expect(screen.getByText('73.4 kg')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Previous 30 days/ }));
-  expect(await screen.findByText('—')).toBeVisible();
+  expect(await screen.findByText('Fewer than 2 weigh-ins in this period')).toBeVisible();
   expect(screen.getByText('2026-10-17')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: /Next 30 days/ }));
   expect(await screen.findByText('73.7 kg')).toBeVisible();
@@ -77,7 +129,8 @@ it('inspects dates directly on the scaled plot and clamps drags outside its boun
 });
 
 it('stops at signup in a partial oldest window, including keyboard inspection and requests', async () => {
-  const fetch = show('2026-11-16', entries, 72.5, '2026-10-12');
+  const early = [{ loggedOn: '2026-10-13', weightKg: 72.4 }, { loggedOn: '2026-10-15', weightKg: 72.6 }];
+  const fetch = show('2026-11-16', [...early, ...entries], 72.5, '2026-10-12');
   fireEvent.click(screen.getByRole('button', { name: /Previous 30 days/ }));
   const chart = await screen.findByRole('slider');
   expect(screen.getByRole('button', { name: /Previous 30 days/ })).toBeDisabled();
@@ -93,6 +146,6 @@ it('uses the signup baseline without needing a profile or weigh-ins', async () =
     : Response.json({ entries: [], signupWeightKg: 75.6 })));
   render(<WeightProgress today="2026-11-16" day="2026-11-16" accountCreatedOn="2026-11-16" />);
   expect(await screen.findByText('Baseline 75.6 kg')).toBeVisible();
-  expect(screen.getByRole('slider')).toHaveAttribute('aria-valuemax', '0');
+  expect(screen.getByTestId('weight-empty')).toHaveTextContent('Log your first weigh-in');
   expect(screen.getByRole('button', { name: /Previous 30 days/ })).toBeDisabled();
 });
