@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { askCoach, getCoachMessages, type ChatMessage } from '../api/coach';
+import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
 import { RecipeCard } from '../components/RecipeCard';
 import './CoachPage.css';
@@ -85,6 +85,18 @@ export function CoachPage() {
     }
   }
 
+  async function newChat() {
+    if (!window.confirm('Start a new chat? The Coach forgets this conversation; saved recipes stay in Favorites.')) return;
+    try {
+      await clearCoachMessages();
+      setBubbles([]);
+      setError(null);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) navigate('/login', { replace: true });
+      else setError(errorMessage(err));
+    }
+  }
+
   function submit(event: FormEvent) {
     event.preventDefault();
     void send(draft);
@@ -94,7 +106,9 @@ export function CoachPage() {
     <section className="coach">
       <header className="coach-head">
         <h1>Coach</h1>
-        <span className="muted">AI nutrition assistant</span>
+        {bubbles.length > 0
+          ? <button type="button" disabled={pending} onClick={() => void newChat()}>New chat</button>
+          : <span className="muted">AI nutrition assistant</span>}
       </header>
 
       <div className="chat" role="log" aria-label="Conversation">

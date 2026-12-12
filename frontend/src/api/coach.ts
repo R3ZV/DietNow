@@ -24,6 +24,9 @@ export interface ChatMessage {
 
 export const getCoachMessages = () => apiFetch<{ messages: ChatMessage[] }>('/coach/messages');
 
+/** New chat: the conversation leaves the chat and the Coach's memory; Favorites keep their recipes. */
+export const clearCoachMessages = () => apiFetch('/coach/messages', { method: 'DELETE' });
+
 /** The saved recipe answers, newest first (the Favorites tab). */
 export const getSavedRecipes = () => apiFetch<{ messages: ChatMessage[] }>('/coach/saved');
 

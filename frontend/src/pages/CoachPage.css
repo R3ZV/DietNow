@@ -4,6 +4,7 @@
 .coach-head { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0 1rem; }
 .coach-head h1 { margin: 0; font-size: 1.6rem; }
 .coach-head span { font-size: 0.85rem; }
+.app-main .coach-head button { border: 1px solid var(--border); border-radius: 999px; padding: 0.35rem 0.8rem; background: transparent; color: var(--accent); font-size: 0.8rem; font-weight: 600; }
 
 .chat { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.6rem; margin-top: 0.5rem; }
 .msg { max-width: 88%; margin: 0; padding: 0.75rem 0.95rem; border-radius: 16px; font-size: 0.9rem; line-height: 1.45; white-space: pre-wrap; }
