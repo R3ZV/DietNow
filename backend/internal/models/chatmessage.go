@@ -14,6 +14,9 @@ import (
 //
 // An answer may carry a Recipe card (US-16, JSON of a Recipe). SavedAt is set
 // while the user keeps that recipe in Favorites.
+//
+// Hidden is set by "New chat": the message leaves the chat and the model's
+// history, but stays for Favorites and for the daily question limit.
 type ChatMessage struct {
 	ID        uint           `gorm:"primaryKey" json:"id"`
 	UserID    uint           `gorm:"not null;index" json:"-"`
@@ -21,6 +24,7 @@ type ChatMessage struct {
 	Content   string         `gorm:"type:text;not null" json:"content"`
 	Recipe    datatypes.JSON `gorm:"type:jsonb" json:"recipe,omitempty"`
 	SavedAt   *time.Time     `json:"savedAt"`
+	Hidden    bool           `gorm:"not null;default:false" json:"-"`
 	CreatedAt time.Time      `json:"createdAt"`
 }
 

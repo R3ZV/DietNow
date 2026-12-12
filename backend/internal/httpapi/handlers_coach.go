@@ -35,6 +35,17 @@ func (s *server) listCoachMessages(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, map[string]any{"messages": msgs})
 }
 
+// DELETE /api/coach/messages — New chat: the conversation so far leaves the
+// chat and the model's memory (US-14). Saved recipes stay in Favorites.
+func (s *server) newCoachChat(w http.ResponseWriter, r *http.Request) {
+	user, _ := auth.UserFrom(r.Context())
+	if err := s.chats.HideAll(r.Context(), user.ID); err != nil {
+		s.internalError(w, "new coach chat", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 // POST /api/coach/messages {"message": "..."} — asks the Coach (US-14, US-16)
 // and streams the answer as NDJSON, one JSON event per line:
 //

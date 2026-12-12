@@ -128,6 +128,7 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	// Coach chat (US-14) and its recipe cards (US-16).
 	route("GET /api/coach/messages", s.listCoachMessages, true)
 	route("POST /api/coach/messages", s.askCoach, true)
+	route("DELETE /api/coach/messages", s.newCoachChat, true)
 	route("POST /api/coach/messages/{id}/log", s.logCoachRecipe, true)
 	route("PUT /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)

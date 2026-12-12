@@ -20,16 +20,23 @@ func NewChatMessageRepository(db *gorm.DB) *ChatMessageRepository {
 	return &ChatMessageRepository{db: db}
 }
 
-// Recent returns the user's last n messages, oldest first.
+// Recent returns the user's last n messages of the current chat, oldest first.
 func (r *ChatMessageRepository) Recent(ctx context.Context, userID uint, n int) ([]models.ChatMessage, error) {
 	var msgs []models.ChatMessage
 	err := r.db.WithContext(ctx).
 		Scopes(OwnedBy(userID)).
+		Where("hidden = false").
 		Order("id DESC").
 		Limit(n).
 		Find(&msgs).Error
 	slices.Reverse(msgs)
 	return msgs, err
+}
+
+// HideAll starts a new chat: the user's messages so far leave the chat.
+func (r *ChatMessageRepository) HideAll(ctx context.Context, userID uint) error {
+	return r.db.WithContext(ctx).Model(&models.ChatMessage{}).Scopes(OwnedBy(userID)).
+		Where("hidden = false").Update("hidden", true).Error
 }
 
 // CountQuestionsSince counts the questions the user asked after since.
