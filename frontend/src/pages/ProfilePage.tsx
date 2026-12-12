@@ -4,17 +4,34 @@ import './ProfilePage.css';
 
 type Intake = {
   gender: string; birthDate: string; heightCm: string; currentWeightKg: string; activityLevel: string;
-  goal: string; targetWeightKg: string; timeframeWeeks: string;
+  goal: string; targetWeightKg: string;
 };
-type NumericKey = 'heightCm' | 'currentWeightKg' | 'targetWeightKg' | 'timeframeWeeks';
+type NumericKey = 'heightCm' | 'currentWeightKg' | 'targetWeightKg';
 type Profile = Omit<Intake, NumericKey> & {
-  heightCm: number; currentWeightKg: number; targetWeightKg: number; timeframeWeeks: number; timezone: string;
+  heightCm: number; currentWeightKg: number; targetWeightKg: number; timezone: string;
+  /** Both derived by the API from the goal and weight difference (US-03). */
+  weeklyRateKg: number; timeframeWeeks: number;
 };
-const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '', timeframeWeeks: '' };
+const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '' };
 const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
 const goals = [['maintain', 'Maintain'], ['bulk', 'Bulk (gain weight)'], ['cut', 'Cut (lose weight)']];
 const BULK_TARGET_ERROR = 'For a bulk goal, your target weight must be greater than your current weight.';
 const CUT_TARGET_ERROR = 'For a cut goal, your target weight must be lower than your current weight.';
+// US-03: the weekly rate is fixed per direction (mirrors the API's nutrition.WeeklyRate),
+// so there is no timeframe input and no pace to get wrong.
+const WEEKLY_RATE_KG: Record<string, number> = { bulk: 0.25, cut: -0.5 };
+
+/** Whole weeks to reach the target at the goal's fixed rate, e.g. +2.5 kg at 0.25 kg/week = 10. */
+function weeksToTarget(goal: string, current: number, target: number) {
+  const rate = WEEKLY_RATE_KG[goal];
+  if (!rate) return 0;
+  return Math.max(1, Math.ceil(Number((Math.abs(target - current) / Math.abs(rate)).toFixed(6))));
+}
+
+/** Weekly rate, e.g. "+0.25 kg/week" or "-0.5 kg/week". */
+function formatRate(rate: number) {
+  return `${rate > 0 ? '+' : ''}${rate} kg/week`;
+}
 
 /** Net weight differential, e.g. "+5 kg" or "-3.5 kg". */
 function formatDifferential(current: number, target: number) {
@@ -26,7 +43,7 @@ function toForm(p: Profile): Intake {
   const changing = p.goal === 'bulk' || p.goal === 'cut';
   return {
     gender: p.gender, birthDate: p.birthDate, heightCm: String(p.heightCm), currentWeightKg: String(p.currentWeightKg), activityLevel: p.activityLevel,
-    goal: p.goal || 'maintain', targetWeightKg: changing ? String(p.targetWeightKg) : '', timeframeWeeks: changing ? String(p.timeframeWeeks) : '',
+    goal: p.goal || 'maintain', targetWeightKg: changing ? String(p.targetWeightKg) : '',
   };
 }
 
@@ -67,6 +84,8 @@ export function ProfilePage() {
   const changingWeight = form.goal === 'bulk' || form.goal === 'cut';
   const current = Number(form.currentWeightKg), target = Number(form.targetWeightKg);
   const showDifferential = changingWeight && form.currentWeightKg !== '' && form.targetWeightKg !== '' && current > 0 && target > 0;
+  // Preview the plan only when the target points the goal's way; otherwise saving explains the problem.
+  const showPlan = showDifferential && (form.goal === 'bulk' ? target > current : target < current);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -85,8 +104,6 @@ export function ProfilePage() {
       if (!form.targetWeightKg || target < 30 || target > 300) invalid.targetWeightKg = 'Enter a target weight between 30 and 300 kg.';
       else if (!invalid.currentWeightKg && form.goal === 'bulk' && target <= current) invalid.targetWeightKg = BULK_TARGET_ERROR;
       else if (!invalid.currentWeightKg && form.goal === 'cut' && target >= current) invalid.targetWeightKg = CUT_TARGET_ERROR;
-      const weeks = Number(form.timeframeWeeks);
-      if (!form.timeframeWeeks || !Number.isInteger(weeks) || weeks < 1 || weeks > 104) invalid.timeframeWeeks = 'Enter a whole number of weeks between 1 and 104.';
     }
     setErrors(invalid); setSaved(false); setWarnings([]);
     setMessage(invalid.targetWeightKg === BULK_TARGET_ERROR || invalid.targetWeightKg === CUT_TARGET_ERROR ? invalid.targetWeightKg : '');
@@ -97,7 +114,7 @@ export function ProfilePage() {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: current,
           timezone: profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
-          targetWeightKg: changingWeight ? target : current, timeframeWeeks: changingWeight ? Number(form.timeframeWeeks) : 0 }),
+          targetWeightKg: changingWeight ? target : current }),
       });
       setProfile(result.profile); setForm(toForm(result.profile)); setWarnings(result.warnings ?? []); setSaved(true);
     } catch (error) {
@@ -123,7 +140,7 @@ export function ProfilePage() {
     </div>
   );
   const savedGoal = profile && (profile.goal === 'bulk' || profile.goal === 'cut')
-    ? `Goal confirmed: ${profile.goal === 'bulk' ? 'Bulk' : 'Cut'} to ${profile.targetWeightKg} kg (${formatDifferential(profile.currentWeightKg, profile.targetWeightKg)}).`
+    ? `Goal confirmed: ${profile.goal === 'bulk' ? 'Bulk' : 'Cut'} to ${profile.targetWeightKg} kg (${formatDifferential(profile.currentWeightKg, profile.targetWeightKg)}) at ${formatRate(profile.weeklyRateKg)}, ~${profile.timeframeWeeks} weeks to target.`
     : 'Goal confirmed: Maintain your current weight.';
 
   return <section className="intake">
@@ -149,9 +166,15 @@ export function ProfilePage() {
             <div className="intake-grid">
               {select('goal', 'Goal', goals, false)}
               {changingWeight && field('targetWeightKg', 'Target weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
-              {changingWeight && field('timeframeWeeks', 'Timeframe (weeks)', 'number', { min: 1, max: 104, step: 1 })}
             </div>
-            {showDifferential && <p className="intake-differential" data-testid="weight-differential">Net weight change: <strong>{formatDifferential(current, target)}</strong></p>}
+            {showDifferential && !showPlan && <p className="intake-differential" data-testid="weight-differential">Net weight change: <strong>{formatDifferential(current, target)}</strong></p>}
+            {showPlan && <div className="goal-plan" data-testid="goal-plan" aria-live="polite">
+              <small>Your pace</small>
+              <b data-testid="weekly-rate">{formatRate(WEEKLY_RATE_KG[form.goal])}</b>
+              <p data-testid="weight-differential">Net weight change: <strong>{formatDifferential(current, target)}</strong>
+                {' · '}<strong data-testid="timeframe">~{weeksToTarget(form.goal, current, target)} weeks</strong> to target</p>
+              <p>{form.goal === 'bulk' ? 'A lean gain' : 'A steady loss'}, inside the healthy 0.25–0.5 kg/week range. The timeframe follows from your target.</p>
+            </div>}
             <button type="submit">{saving ? 'Saving…' : 'Save profile'}</button>
           </fieldset>
           {saved && <div role="status">

@@ -52,11 +52,13 @@ const (
 )
 
 // ExpectedTargets are the calorie-engine results for the smoke profile
-// (male, 22 y, 180 cm, 70 kg, moderately active, bulk to 75 kg in 10 weeks).
-// They match the backlog examples in US-04, US-05 and US-06.
+// (male, 22 y, 180 cm, 70 kg, moderately active, bulk to 75 kg). They match
+// the backlog examples in US-04 and US-06; the surplus is +200 kcal/day from
+// the fixed +0.25 kg/week bulk rate (US-03), over a derived 20 weeks.
 var ExpectedTargets = map[string]float64{
-	"bmr": 1720, "tdee": 2666, "targetCalories": 3066,
-	"targetProteinG": 140, "targetFatG": 70, "targetCarbsG": 469,
+	"bmr": 1720, "tdee": 2666, "targetCalories": 2866,
+	"targetProteinG": 140, "targetFatG": 70, "targetCarbsG": 419,
+	"weeklyRateKg": 0.25, "timeframeWeeks": 20,
 }
 
 // Run executes the flow and returns the first failure.
@@ -117,7 +119,6 @@ func Run(ctx context.Context, o Options) (err error) {
 		"activityLevel":   "moderate",
 		"goal":            "bulk",
 		"targetWeightKg":  75,
-		"timeframeWeeks":  10,
 		"timezone":        "UTC",
 	}
 	var saved struct {
