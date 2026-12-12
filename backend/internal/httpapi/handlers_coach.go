@@ -47,11 +47,12 @@ func (s *server) newCoachChat(w http.ResponseWriter, r *http.Request) {
 }
 
 // POST /api/coach/messages {"message": "..."} — asks the Coach (US-14, US-16)
-// and streams the answer as NDJSON, one JSON event per line:
+// and streams the answer as server-sent events, each a name and one JSON line:
 //
-//	{"text": "..."}       a piece of the answer, as the model writes it
-//	{"done": {message}}   the saved answer, with its id and recipe card
-//	{"error": "..."}      the answer failed after it started; nothing was saved
+//	text   {"text": "..."}   a piece of the answer, as the model writes it
+//	tool   {step}            a tool call started, or (done) its result is in
+//	done   {message}         the saved answer, with its id and recipe card
+//	error  {"error": "..."}  the answer failed after it started; nothing was saved
 //
 // Errors before the first event are normal JSON errors. The exchange is saved
 // only once the full answer has arrived, so a failed answer leaves nothing.
@@ -119,25 +120,30 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	started := false
-	send := func(event any) error {
+	send := func(event string, data any) error {
 		if !started {
-			w.Header().Set("Content-Type", "application/x-ndjson")
+			w.Header().Set("Content-Type", "text/event-stream")
 			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusOK)
 			started = true
 		}
-		if err := json.NewEncoder(w).Encode(event); err != nil {
+		b, err := json.Marshal(data)
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, b); err != nil {
 			return err
 		}
 		return rc.Flush()
 	}
 
-	turn := &coachTurn{s: s, userID: user.ID}
+	// A step that cannot be sent is dropped: a gone client fails the next text.
+	turn := &coachTurn{s: s, userID: user.ID, onStep: func(st step) { _ = send("tool", st) }}
 	if day.Remaining != nil {
 		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
 	}
 	text, err := coach.Run(ctx, s.coach, msgs, coachTools, turn.run, func(piece string) error {
-		return send(map[string]string{"text": piece})
+		return send("text", map[string]string{"text": piece})
 	})
 	if err == nil && strings.TrimSpace(text) == "" && turn.recipe == nil {
 		err = errors.New("empty reply")
@@ -155,11 +161,11 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		if !started {
 			WriteError(w, http.StatusBadGateway, "coach_failed", "the Coach could not answer, try again")
 		} else {
-			_ = send(map[string]string{"error": "the Coach could not finish, try again"})
+			_ = send("error", map[string]string{"error": "the Coach could not finish, try again"})
 		}
 		return
 	}
-	_ = send(map[string]any{"done": saved})
+	_ = send("done", saved)
 }
 
 // recipeMessage loads the caller's answer named in the path, if it has a

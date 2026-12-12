@@ -55,29 +55,72 @@ type coachTurn struct {
 	kcalTarget, kcalLeft float64
 	found                map[uint]models.Food
 	recipe               *models.Recipe
+	// onStep shows each tool call in the chat while the answer streams.
+	onStep func(step)
+}
+
+// step is one tool call as the chat shows it: sent when it starts, and again
+// with Done when its result is in.
+type step struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Input  string `json:"input"` // the food searched, or the recipe's name
+	Done   bool   `json:"done"`
+	OK     bool   `json:"ok"`
+	Result string `json:"result,omitempty"` // "5 foods", "no match", "572 kcal"
 }
 
 // run executes one tool call and returns its result for the model.
 func (t *coachTurn) run(ctx context.Context, call coach.ToolCall) string {
-	switch call.Function.Name {
+	s := step{ID: call.ID, Name: call.Function.Name, Input: toolInput(call.Function.Arguments)}
+	t.onStep(s)
+	var out string
+	switch s.Name {
 	case "search_foods":
-		return t.searchFoods(ctx, call.Function.Arguments)
+		var n int
+		out, n = t.searchFoods(ctx, call.Function.Arguments)
+		s.OK = n > 0
+		switch n {
+		case 0:
+			s.Result = "no match"
+		case 1:
+			s.Result = "1 food"
+		default:
+			s.Result = fmt.Sprintf("%d foods", n)
+		}
 	case "show_recipe":
-		out := t.showRecipe(call.Function.Arguments)
+		before := t.recipe
+		out = t.showRecipe(call.Function.Arguments)
 		if t.recipe == nil { // without this nudge the model often gives up and answers without a card
 			out += " Fix it and call show_recipe again."
 		}
-		return out
+		s.OK = before == nil && t.recipe != nil
+		if s.OK {
+			s.Result = fmt.Sprintf("%.0f kcal", t.recipe.Total.CaloriesKcal)
+		}
+	default:
+		out = "Error: unknown tool " + s.Name
 	}
-	return "Error: unknown tool " + call.Function.Name
+	s.Done = true
+	t.onStep(s)
+	return out
 }
 
-func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
+// toolInput is what the chat shows of a call's arguments: the food searched
+// or the recipe's name. Bad arguments show as nothing.
+func toolInput(args string) string {
+	var in struct{ Query, Name string }
+	_ = json.Unmarshal([]byte(args), &in)
+	return strings.TrimSpace(in.Query + in.Name)
+}
+
+// searchFoods returns the result for the model and how many foods it found.
+func (t *coachTurn) searchFoods(ctx context.Context, args string) (string, int) {
 	var in struct {
 		Query string `json:"query"`
 	}
 	if err := json.Unmarshal([]byte(args), &in); err != nil || strings.TrimSpace(in.Query) == "" {
-		return "Error: query is required."
+		return "Error: query is required.", 0
 	}
 	// The typo-tolerant search always returns its closest foods, related or
 	// not, and the model takes beef for berries. So fetch extra and keep only
@@ -85,12 +128,12 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 	foods, err := t.s.foods.Search(ctx, t.userID, in.Query, 3*foodSearchLimit)
 	if err != nil {
 		t.s.log.Error("coach search foods", "err", err)
-		return "Error: the food search failed."
+		return "Error: the food search failed.", 0
 	}
 	foods, processed := pickFoods(foods, in.Query)
 	if len(foods) == 0 {
 		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
-		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query)
+		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query), 0
 	}
 	if t.found == nil {
 		t.found = map[uint]models.Food{}
@@ -105,7 +148,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) string {
 	if processed {
 		b.WriteString("These are only processed forms (flour, puffed, dried...); use one only if the dish needs that form, otherwise change the dish.")
 	}
-	return b.String()
+	return b.String(), len(foods)
 }
 
 // Words that mark a processed form of a food. Offered next to the plain
