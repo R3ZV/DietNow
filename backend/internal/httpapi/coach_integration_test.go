@@ -3,14 +3,15 @@ package httpapi_test
 // Coach chat (US-14, #74) against a fake model: no network, no key, nothing billed.
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -76,16 +77,18 @@ func toolResults(sent []coach.Message) []string {
 	return out
 }
 
-// answer is a streamed Coach reply: the text events joined, the saved message
-// from the final "done" event, and the "error" event if one came.
+// answer is a streamed Coach reply: the text events joined, the "tool" events
+// in order, the saved message from the final "done" event, and the "error"
+// event if one came.
 type answer struct {
 	status int
 	text   string
+	steps  []map[string]any
 	done   map[string]any
 	err    string
 }
 
-// ask posts a question and reads the NDJSON stream of events.
+// ask posts a question and reads the server-sent events of the answer.
 func (c *client) ask(message string) answer {
 	c.e.t.Helper()
 	b, _ := json.Marshal(map[string]string{"message": message})
@@ -98,30 +101,36 @@ func (c *client) ask(message string) answer {
 	if res.StatusCode != http.StatusOK {
 		return out
 	}
-	if ct := res.Header.Get("Content-Type"); ct != "application/x-ndjson" {
+	if ct := res.Header.Get("Content-Type"); ct != "text/event-stream" {
 		c.e.t.Fatalf("content type %q", ct)
 	}
-	dec := json.NewDecoder(res.Body)
 	var text strings.Builder
-	for {
-		var ev struct {
-			Text  *string        `json:"text"`
-			Done  map[string]any `json:"done"`
-			Error string         `json:"error"`
+	event := ""
+	lines := bufio.NewScanner(res.Body)
+	for lines.Scan() {
+		if name, ok := strings.CutPrefix(lines.Text(), "event: "); ok {
+			event = name
+			continue
 		}
-		if err := dec.Decode(&ev); err == io.EOF {
-			break
-		} else if err != nil {
-			c.e.t.Fatalf("bad event: %v", err)
+		data, ok := strings.CutPrefix(lines.Text(), "data: ")
+		if !ok {
+			continue // the blank line that ends an event
 		}
-		if ev.Text != nil {
-			text.WriteString(*ev.Text)
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(data), &payload); err != nil {
+			c.e.t.Fatalf("bad %s event %q: %v", event, data, err)
 		}
-		if ev.Done != nil {
-			out.done = ev.Done
-		}
-		if ev.Error != "" {
-			out.err = ev.Error
+		switch event {
+		case "text":
+			text.WriteString(payload["text"].(string))
+		case "tool":
+			out.steps = append(out.steps, payload)
+		case "done":
+			out.done = payload
+		case "error":
+			out.err = payload["error"].(string)
+		default:
+			c.e.t.Fatalf("unknown event %q", event)
 		}
 	}
 	out.text = text.String()
@@ -348,8 +357,6 @@ func TestCoachRecipeCard(t *testing.T) {
 
 	oats, chicken := alice.catalogFood("Rolled Oats"), alice.catalogFood("Chicken Breast, cooked")
 	kcal := num(oats, "nutrition", "caloriesKcal")*0.8 + num(chicken, "nutrition", "caloriesKcal")*1.5
-	noLanguage := recipeArgs("No language", oats, 80, "lunch")
-	noLanguage["language"] = " "
 	model.script = []coach.Message{
 		calls("search_foods", map[string]any{"query": "Rolled Oats"}, "search_foods", map[string]any{"query": "Chicken Breast, cooked"}),
 		calls("show_recipe", map[string]any{"name": "Oat and chicken bowl", "mealType": "dinner", "minutes": 15, "language": "English",
@@ -360,6 +367,24 @@ func TestCoachRecipeCard(t *testing.T) {
 	a := alice.ask("Dinner idea?")
 	if a.status != http.StatusOK || a.err != "" || a.text != "A filling dinner that fits your day." {
 		t.Fatalf("answer %+v", a)
+	}
+
+	// Each tool call shows in the chat while it runs: a "tool" event when it
+	// starts, the same id again with its result when it is done.
+	if len(a.steps) != 6 {
+		t.Fatalf("want a start and a result for each of the 3 tool calls: %v", a.steps)
+	}
+	for i, input := range []string{"Rolled Oats", "Chicken Breast, cooked", "Oat and chicken bowl"} {
+		start, end := a.steps[2*i], a.steps[2*i+1]
+		if start["input"] != input || start["done"] != false || end["id"] != start["id"] || end["done"] != true || end["ok"] != true {
+			t.Errorf("tool call %d: start %v, end %v", i, start, end)
+		}
+	}
+	if a.steps[0]["name"] != "search_foods" || !regexp.MustCompile(`^\d+ foods?$`).MatchString(a.steps[1]["result"].(string)) {
+		t.Errorf("a search shows how many foods it found: %v", a.steps[1])
+	}
+	if a.steps[4]["name"] != "show_recipe" || a.steps[5]["result"] != fmt.Sprintf("%.0f kcal", kcal) {
+		t.Errorf("the card shows its calories: %v", a.steps[5])
 	}
 
 	var offered []string
@@ -531,6 +556,22 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	if !strings.Contains(results[10], "do not list") || !strings.HasSuffix(results[10], "Reply in Romanian.") {
 		t.Errorf("success must say the card lists the ingredients, then name the reply language: %q", results[10])
 	}
+	// Failed calls show as such in the chat; the model is retrying them.
+	ended := map[string]any{}
+	for _, s := range a.steps {
+		if s["done"] == true {
+			ended[fmt.Sprint(s["input"])] = s
+		}
+	}
+	for input, ok := range map[string]bool{"zzqx": false, "Ghost": false, "Oats": true, "Second": false} {
+		if step, _ := ended[input].(map[string]any); step == nil || step["ok"] != ok {
+			t.Errorf("step %q: %v, want ok=%v", input, step, ok)
+		}
+	}
+	if step, _ := ended["zzqx"].(map[string]any); step == nil || step["result"] != "no match" {
+		t.Errorf("an empty search shows no match: %v", step)
+	}
+
 	if recipe, _ := a.done["recipe"].(map[string]any); recipe["name"] != "Oats" {
 		t.Fatalf("only the valid recipe may reach the card: %v", a.done)
 	}
