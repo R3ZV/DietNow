@@ -1,12 +1,19 @@
 import { Fragment, useEffect, useState, type PointerEvent } from 'react';
 import { ApiError, apiFetch } from '../api/client';
 import { getWeightHistory, type WeighIn } from '../api/tracker';
+import { fourWeekTrend, progressToTarget } from './weightTrend';
 import './WeightProgress.css';
 
 const DAY = 86_400_000;
 const offset = (date: string, days: number) => new Date(Date.parse(date) + days * DAY).toISOString().slice(0, 10);
 const daysBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / DAY;
 const shortDate = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const signed = (n: number, digits: number) => {
+  const r = Number(n.toFixed(digits));
+  return `${r > 0 ? '+' : ''}${r === 0 ? 0 : r}`;
+};
+
+type WeightGoal = { startingWeightKg?: number; goal?: string; targetWeightKg?: number };
 
 export function WeightProgress({ day, today, accountCreatedOn }: { day: string; today: string; accountCreatedOn: string }) {
   day = day < accountCreatedOn ? accountCreatedOn : day;
@@ -27,32 +34,49 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
   const [inspected, setInspected] = useState<string>();
   const span = daysBetween(start, end);
   const weekStart = offset(day, -6) < accountCreatedOn ? accountCreatedOn : offset(day, -6);
-  const fetchStart = weekStart < start ? weekStart : start;
-  const [data, setData] = useState<{ entries: WeighIn[]; baseline?: number }>();
+  // Also fetch the 4 weeks before the viewed day for the change/rate stats.
+  const fetchStart = [weekStart, start, offset(day, -28)].reduce((a, b) => (a < b ? a : b));
+  const from = fetchStart < accountCreatedOn ? accountCreatedOn : fetchStart;
+  const [data, setData] = useState<{ entries: WeighIn[]; baseline?: number; goal?: WeightGoal }>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
-    Promise.all([getWeightHistory(fetchStart, end, signal), apiFetch<{ profile: { startingWeightKg: number } }>('/profile', { signal }).catch(error => {
+    Promise.all([getWeightHistory(from, end, signal), apiFetch<{ profile: WeightGoal }>('/profile', { signal }).catch(error => {
       if (error instanceof ApiError && error.status === 404) return undefined;
       throw error;
     })]).then(([history, profile]) => {
-      if (!signal.aborted) setData({ entries: history.entries, baseline: history.signupWeightKg ?? profile?.profile?.startingWeightKg });
+      if (!signal.aborted) setData({ entries: history.entries, baseline: history.signupWeightKg ?? profile?.profile?.startingWeightKg, goal: profile?.profile });
     }).catch(() => { if (!signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [fetchStart, end, attempt]);
+  }, [from, end, attempt]);
 
   if (failed) return <p>Could not load weight history. <button onClick={() => { setFailed(false); setAttempt(n => n + 1); }}>Retry</button></p>;
   if (!data) return <p>Loading weight history…</p>;
   const entries = data.entries.filter(e => e.loggedOn >= start && e.loggedOn <= end);
 
   const baseline = data.baseline;
+  // Scenario 4: a trend needs two points; prompt for weigh-ins instead of an empty plot.
+  if (entries.length < 2) return <div className="weight-progress">
+    <div className="weight-range"><span>{start}</span><span>{end}</span></div>
+    <div className="weight-empty" data-testid="weight-empty">
+      <strong>{end === today
+        ? (entries.length ? 'Log one more weigh-in to see your trend' : 'Log your first weigh-in to start your chart')
+        : 'Fewer than 2 weigh-ins in this period'}</strong>
+      {baseline != null && <span>Baseline {baseline} kg</span>}
+    </div>
+  </div>;
+
+  const goal = data.goal;
+  const current = data.entries.filter(e => e.loggedOn <= day).at(-1);
+  const trend = fourWeekTrend(data.entries, day);
+  const changing = (goal?.goal === 'bulk' || goal?.goal === 'cut') && goal.targetWeightKg != null;
+  const percent = changing && baseline != null && current ? progressToTarget(baseline, goal.targetWeightKg!, current.weightKg) : undefined;
   const week = data.entries.filter(e => e.loggedOn >= weekStart && e.loggedOn <= day);
   const average = week.length ? week.reduce((sum, e) => sum + e.weightKg, 0) / week.length : undefined;
   const weights = entries.map(e => e.weightKg);
   if (baseline != null) weights.push(baseline);
-  if (!weights.length) weights.push(30, 100); // Empty axes, not synthetic weigh-ins.
   // Work in tenths of a kg so tick positions stay aligned to weigh-in precision.
   const min = Math.floor(Math.min(...weights) * 10);
   const max = Math.ceil(Math.max(...weights) * 10);
@@ -109,7 +133,7 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
       </Fragment>)}
       {Array.from(new Set([start, offset(start, Math.floor(span / 2)), end])).map(date => <text key={date} x={x(date)} y="133" textAnchor={!span ? 'middle' : date === start ? 'start' : date === end ? 'end' : 'middle'}>{date.slice(5)}</text>)}
       <line x1={x(cursor)} x2={x(cursor)} y1="16" y2="115" stroke="var(--border)" />
-      {entries.length > 1 && <polyline points={entries.map(e => `${x(e.loggedOn)},${y(e.weightKg)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" />}
+      <polyline points={entries.map(e => `${x(e.loggedOn)},${y(e.weightKg)}`).join(' ')} fill="none" stroke="var(--accent)" strokeWidth="3" />
       {baseline != null && <g className="weight-baseline">
         <line x1="34" x2="312" y1={y(baseline)} y2={y(baseline)} stroke="#c2c2c2" strokeWidth="2.5" strokeLinecap="round" strokeDasharray="1 5" />
         <text x="312" y={y(baseline) - 6} textAnchor="end">Baseline {baseline} kg</text>
@@ -120,5 +144,15 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
       <strong>{readout == null ? '—' : `${readout.toFixed(1)} kg`}</strong>
       <small>{inspected ? shortDate.format(new Date(cursor)) : '7-day average'}</small>
     </div>
+    <div className="stat-cards weight-stats">
+      <div className="stat" data-testid="stat-change"><b>{trend ? `${signed(trend.change, 1)} kg` : '—'}</b><span>4-week change</span></div>
+      <div className="stat" data-testid="stat-rate"><b>{trend ? signed(trend.perWeek, 2) : '—'}</b><span>kg/week</span></div>
+      <div className="stat" data-testid="stat-target"><b>{changing ? `${goal!.targetWeightKg} kg` : goal?.goal === 'maintain' ? 'Maintain' : '—'}</b><span>target</span></div>
+    </div>
+    {percent !== undefined && <div className="weight-goal">
+      <div className="weight-goal-label"><strong data-testid="goal-progress">{percent}% to target</strong>
+        <span>{baseline} → {goal!.targetWeightKg} kg</span></div>
+      <progress aria-label="Progress to target weight" max={100} value={percent} />
+    </div>}
   </div>;
 }
