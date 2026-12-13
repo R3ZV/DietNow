@@ -8,9 +8,12 @@ export interface Recipe {
   name: string;
   mealType: MealType;
   minutes: number;
-  ingredients: { foodId: number; name: string; grams: number }[];
+  /** pantry marks a staple added to a fridge recipe (US-17). */
+  ingredients: { foodId: number; name: string; grams: number; pantry?: boolean }[];
   steps: string[];
   total: NutritionTotals;
+  /** A fridge recipe (US-17): the user's own foods it uses, in their words. */
+  onHand?: string[];
 }
 
 /** One tool call of an answer, as the server reports it while the answer streams. */

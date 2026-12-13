@@ -479,6 +479,108 @@ func TestCoachRecipeCard(t *testing.T) {
 	}
 }
 
+// US-17: a recipe from the foods the user has, plus pantry staples.
+func TestCoachFridgeRecipe(t *testing.T) {
+	model := &fakeModel{}
+	e := setup(t, withCoach(model))
+	alice := e.newClient()
+	aliceID := alice.register(e.uniqueEmail("fridge-a"))
+	res, body := alice.do("PUT", "/api/profile", validProfile())
+	expectStatus(t, res, http.StatusOK, body)
+
+	n := time.Now().UnixNano()
+	fridge := []models.Food{
+		{Name: fmt.Sprintf("Egg whole %d", n), Nutrition: models.Macros{CaloriesKcal: 143, ProteinG: 12.6, CarbsG: 0.7, FatG: 9.5}},
+		{Name: fmt.Sprintf("Cottage cheese %d", n), Nutrition: models.Macros{CaloriesKcal: 98, ProteinG: 11.1, CarbsG: 3.4, FatG: 4.3}},
+		{Name: fmt.Sprintf("Spinach raw %d", n), Nutrition: models.Macros{CaloriesKcal: 23, ProteinG: 2.9, CarbsG: 3.6, FatG: 0.4}},
+		{Name: fmt.Sprintf("Bread whole wheat toast %d", n), Nutrition: models.Macros{CaloriesKcal: 252, ProteinG: 12.4, CarbsG: 42.7, FatG: 3.5}},
+	}
+	for i := range fridge {
+		fridge[i].OwnerUserID = &aliceID
+		if err := e.db.Create(&fridge[i]).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	oil, chicken := alice.catalogFood("Extra Virgin Olive Oil"), alice.catalogFood("Chicken Breast, cooked")
+	kcal := 143 + 98 + 23*0.6 + 252*0.6 + num(oil, "nutrition", "caloriesKcal")*0.05
+
+	onHand := []any{
+		map[string]any{"item": "eggs", "foodId": fridge[0].ID}, map[string]any{"item": "cottage cheese", "foodId": fridge[1].ID},
+		map[string]any{"item": "spinach", "foodId": fridge[2].ID}, map[string]any{"item": "whole-wheat toast", "foodId": fridge[3].ID},
+	}
+	card := func(extra map[string]any) map[string]any {
+		return map[string]any{"name": "Spinach cottage cheese scramble on toast", "mealType": "breakfast", "minutes": 12, "language": "English",
+			"ingredients": []any{map[string]any{"foodId": fridge[0].ID, "grams": 100}, map[string]any{"foodId": fridge[1].ID, "grams": 100},
+				map[string]any{"foodId": fridge[2].ID, "grams": 60}, map[string]any{"foodId": fridge[3].ID, "grams": 60}, extra},
+			"steps":  []string{"Toast the bread.", "Scramble the eggs with the spinach and cottage cheese in the oil."},
+			"onHand": onHand}
+	}
+	searches := []any{}
+	for _, f := range fridge {
+		searches = append(searches, "search_foods", map[string]any{"query": f.Name})
+	}
+	model.script = []coach.Message{
+		calls(append(searches, "search_foods", map[string]any{"query": "Extra Virgin Olive Oil"},
+			"search_foods", map[string]any{"query": "Chicken Breast, cooked"})...),
+		calls("show_recipe", card(map[string]any{"foodId": chicken["id"], "grams": 50})),
+		calls("show_recipe", card(map[string]any{"foodId": oil["id"], "grams": 5})),
+		{Role: "assistant", Content: "A protein-rich breakfast from what you have."},
+	}
+	a := alice.ask("I have eggs, cottage cheese, spinach, and whole-wheat toast. Give me a breakfast recipe.")
+	if a.status != http.StatusOK || a.err != "" {
+		t.Fatalf("answer %+v", a)
+	}
+	if rejected := toolResults(model.calls[2])[6]; !strings.Contains(rejected, "is not one the user has") || !strings.Contains(rejected, "call show_recipe again") {
+		t.Errorf("chicken is not in the fridge: %q", rejected)
+	}
+	if shown := toolResults(model.calls[3])[7]; !strings.Contains(shown, "It uses the user's eggs, cottage cheese, spinach, whole-wheat toast;") {
+		t.Errorf("the result must name the foods used: %q", shown)
+	}
+	var recipeSteps []any
+	for _, s := range a.steps {
+		if s["name"] == "show_recipe" && s["done"] == true {
+			recipeSteps = append(recipeSteps, s["ok"])
+		}
+	}
+	if fmt.Sprint(recipeSteps) != "[false true]" {
+		t.Errorf("show_recipe steps ok: %v", recipeSteps)
+	}
+
+	recipe, _ := a.done["recipe"].(map[string]any)
+	ingredients, _ := recipe["ingredients"].([]any)
+	if recipe["mealType"] != "breakfast" || fmt.Sprint(recipe["onHand"]) != "[eggs cottage cheese spinach whole-wheat toast]" ||
+		len(ingredients) != 5 || len(recipe["steps"].([]any)) != 2 {
+		t.Fatalf("recipe card: %v", recipe)
+	}
+	for i, in := range ingredients {
+		pantry, has := in.(map[string]any)["pantry"]
+		if want := i == 4; (want && pantry != true) || (!want && has) {
+			t.Errorf("ingredient %d: %v", i, in)
+		}
+	}
+	if got := num(recipe, "total", "caloriesKcal"); math.Abs(got-kcal) > 0.2 {
+		t.Errorf("total %.1f kcal, want %.1f", got, kcal)
+	}
+	stored := alice.history()[1].(map[string]any)["recipe"].(map[string]any)
+	if len(stored["onHand"].([]any)) != 4 {
+		t.Fatalf("stored recipe: %v", stored)
+	}
+
+	// Add to today logs every ingredient, the pantry oil too.
+	res, body = alice.do("GET", "/api/daily-summary", nil)
+	expectStatus(t, res, http.StatusOK, body)
+	today := body["date"].(string)
+	before := mealSubtotal(body, "breakfast")
+	res, body = alice.do("POST", fmt.Sprintf("/api/coach/messages/%.0f/log", a.done["id"]), nil)
+	expectStatus(t, res, http.StatusCreated, body)
+	if entries := body["entries"].([]any); len(entries) != 5 {
+		t.Fatalf("logged %v", entries)
+	}
+	if added := mealSubtotal(alice.summary(today), "breakfast") - before; math.Abs(added-kcal) > 0.2 {
+		t.Errorf("breakfast grew by %.1f kcal, want %.1f", added, kcal)
+	}
+}
+
 func TestCoachChecksToolCalls(t *testing.T) {
 	model := &fakeModel{}
 	e := setup(t, withCoach(model))
@@ -505,7 +607,7 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
 			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
-			// validProfile's target is 3035 kcal: a lunch may hold 30% over a third of it, 1315 kcal.
+			// validProfile's target is 2835 kcal: a lunch may hold 30% over a third of it, 1228 kcal.
 			"show_recipe", recipeArgs("Big lunch", oats, 400, "lunch"), // 1556 kcal
 			"show_recipe", map[string]any{"name": "Twice", "mealType": "lunch", "minutes": 5, "language": "Romanian", "steps": []string{"Mix."},
 				"ingredients": []any{map[string]any{"foodId": oats, "grams": 50}, map[string]any{"foodId": oats, "grams": 10}}},
@@ -542,7 +644,7 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	}
 	// Only foods this question's searches returned may go on the card: the
 	// model invents ids otherwise.
-	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1315 kcal", "listed twice", "mealType", "language", "Error", "unknown tool", "Shown", "one recipe"} {
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1228 kcal", "listed twice", "mealType", "language", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}

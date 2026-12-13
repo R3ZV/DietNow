@@ -1,0 +1,10 @@
+/* "Recipe from my fridge" form (US-17): the foods the user has, as chips. */
+.fridge-prompt { display: grid; gap: 0.5rem; margin-bottom: 0.6rem; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.fridge-add, .fridge-actions { display: flex; gap: 0.5rem; align-items: center; }
+.fridge-add input { flex: 1; min-width: 0; }
+.fridge-items { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.fridge-items:empty { display: none; }
+.fridge-items li { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.2rem 0.3rem 0.2rem 0.7rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.85rem; }
+.app-main .fridge-items button { padding: 0 0.35rem; border: 0; background: transparent; color: inherit; font-size: 1rem; line-height: 1; }
+.fridge-actions select { flex: 1; }
+.app-main .fridge-actions .fridge-send { border-color: var(--accent); background: var(--accent); color: #0a1c10; font-weight: 700; }
