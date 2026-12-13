@@ -61,17 +61,20 @@
     - *Then:* The system alerts the user: *"For a bulk goal, your target weight must be greater than your current weight."*
 
 #### US-03: Timeframe & Weekly Weight Target Configuration
-- **User Story:** As a user pursuing a bulk goal, I want to specify the timeframe (number of weeks or months) to reach my target weight, so that the app calculates a healthy and sustainable weekly rate of weight gain.
+- **User Story:** As a user with a deduced goal, I want my weekly rate and expected timeframe computed automatically from the weight delta, so I get a healthy pace without configuring anything.
 - **Priority:** **High**
+- **Design:** No timeframe input exists. The deduced-goal card (onboarding step 4, `design/mockups/index.html`) and Settings display the derived rate and timeframe.
 - **Acceptance Criteria:**
-  - **Scenario 1 (Healthy Timeframe Acceptance):**
-    - *Given:* A target gain of 5 kg.
-    - *When:* The user inputs a timeframe of 10 weeks (~0.5 kg/week).
-    - *Then:* The timeframe is confirmed, and the system records the weekly target rate.
-  - **Scenario 2 (Unrealistic Pace Warning):**
-    - *Given:* A user attempts to configure a 10 kg gain within 2 weeks.
-    - *When:* They submit the form.
-    - *Then:* The app displays an advisory warning suggesting a realistic gain pace (0.25 to 0.5 kg/week) to prioritize lean muscle over excessive fat.
+  - **Scenario 1 (Fixed Healthy Rates):**
+    - *Given:* A deduced bulk or cut goal.
+    - *Then:* The rate is +0.25 kg/week (bulk) or −0.5 kg/week (cut), inside the healthy 0.25–0.5 kg/week range.
+  - **Scenario 2 (Timeframe Derived):**
+    - *Given:* Current weight 72.5 kg and target 75 kg (+2.5 kg).
+    - *Then:* The app displays ~10 weeks to target.
+  - **Scenario 3 (Recomputation):**
+    - *When:* The target weight changes in Settings (US-20).
+    - *Then:* The rate and timeframe recompute and persist.
+- **Note:** The original user-input timeframe and the unrealistic-pace warning are removed — the rate is fixed per direction, so an unrealistic pace cannot be configured. Supersedes the earlier version; the goal itself is deduced in #9.
 
 ### EPIC 2: Caloric Calculation & Nutrition Plans
 

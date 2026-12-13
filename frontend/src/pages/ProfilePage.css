@@ -11,3 +11,8 @@
 .intake :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 .intake-differential { margin: 1rem 0; font-size: 1.05rem; }
 .intake-warning { color: var(--warning, #a15c00); }
+.goal-plan { margin: 1rem 0; padding: 1rem 1.1rem; border: 1.5px solid var(--accent); background: var(--accent-soft); border-radius: 14px; }
+.goal-plan small { display: block; text-transform: uppercase; letter-spacing: .06em; font-size: .72rem; color: var(--muted); margin-bottom: .25rem; }
+.goal-plan b { font-size: 1.35rem; font-weight: 800; }
+.goal-plan p { margin: .35rem 0 0; }
+.goal-plan p + p { font-size: .85rem; color: var(--muted); }

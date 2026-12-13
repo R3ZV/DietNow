@@ -18,25 +18,52 @@ const (
 	MinAge, MaxAge           = 13, 100
 	MinHeightCM, MaxHeightCM = 100.0, 250.0
 	MinWeightKG, MaxWeightKG = 30.0, 300.0
-	MinWeeks, MaxWeeks       = 1, 104
 )
 
 // Energy cost of a change in body weight, used to turn a weekly rate into a
 // daily calorie adjustment.
 //
 //   - Gaining (bulk): ~5600 kcal per kg of lean-biased gain (muscle + some fat),
-//     which gives the +400 kcal/day for 0.5 kg/week required by US-05.
+//     so the fixed +0.25 kg/week bulk is a +200 kcal/day surplus.
 //   - Losing (cut): ~7700 kcal per kg of body fat.
 const (
 	BulkKcalPerKG = 5600.0
 	CutKcalPerKG  = 7700.0
 )
 
-// Pace guidance (US-03 scenario 2). Faster rates are accepted but flagged.
+// Weekly rates are fixed per direction (US-03), inside the healthy
+// 0.25-0.5 kg/week range, so an unrealistic pace cannot be configured: a lean
+// bulk gains 0.25 kg/week and a cut loses 0.5 kg/week. The timeframe to the
+// target follows from the weight difference.
 const (
-	MaxHealthyBulkKGPerWeek = 0.5
-	MaxHealthyCutKGPerWeek  = 1.0
+	BulkKGPerWeek = 0.25
+	CutKGPerWeek  = 0.5
 )
+
+// WeeklyRate is the fixed planned change per week for a goal: + gain, - loss,
+// 0 for maintenance.
+func WeeklyRate(g models.Goal) float64 {
+	switch g {
+	case models.GoalBulk:
+		return BulkKGPerWeek
+	case models.GoalCut:
+		return -CutKGPerWeek
+	}
+	return 0
+}
+
+// TimeframeWeeks is the whole number of weeks needed to go from current to
+// target weight at the goal's fixed rate, e.g. +2.5 kg at 0.25 kg/week = 10.
+// Zero for maintenance.
+func TimeframeWeeks(g models.Goal, currentKG, targetKG float64) int {
+	rate := WeeklyRate(g)
+	if rate == 0 {
+		return 0
+	}
+	// Round first so float noise (2.2000000001 kg) does not add a week.
+	weeks := math.Ceil(round(math.Abs(targetKG-currentKG)/math.Abs(rate), 6))
+	return int(math.Max(1, weeks))
+}
 
 // Daily calorie floors: a cut never targets less than this.
 const (
@@ -77,7 +104,6 @@ type Input struct {
 	ActivityLevel   models.ActivityLevel
 	Goal            models.Goal
 	TargetWeightKG  float64 // required for bulk/cut; ignored for maintain
-	TimeframeWeeks  int     // required for bulk/cut; ignored for maintain
 }
 
 // FieldErrors maps a JSON field name to a human-readable problem.
@@ -107,7 +133,7 @@ func (in Input) Validate() error {
 
 	switch in.Goal {
 	case models.GoalMaintain:
-		// Target and timeframe are not used.
+		// Target is not used.
 	case models.GoalBulk, models.GoalCut:
 		if !between(in.TargetWeightKG, MinWeightKG, MaxWeightKG) {
 			errs["targetWeightKg"] = fmt.Sprintf("must be between %g and %g kg", MinWeightKG, MaxWeightKG)
@@ -118,9 +144,6 @@ func (in Input) Validate() error {
 			if in.Goal == models.GoalCut && in.TargetWeightKG >= in.CurrentWeightKG {
 				errs["targetWeightKg"] = "For a cut goal, your target weight must be lower than your current weight."
 			}
-		}
-		if in.TimeframeWeeks < MinWeeks || in.TimeframeWeeks > MaxWeeks {
-			errs["timeframeWeeks"] = fmt.Sprintf("must be between %d and %d weeks", MinWeeks, MaxWeeks)
 		}
 	default:
 		errs["goal"] = "must be bulk, cut or maintain"
@@ -137,6 +160,7 @@ type Targets struct {
 	BMR                 float64  `json:"bmr"`
 	TDEE                float64  `json:"tdee"`
 	WeeklyRateKG        float64  `json:"weeklyRateKg"`        // signed: + gain, - loss
+	TimeframeWeeks      int      `json:"timeframeWeeks"`      // derived: weeks to target at WeeklyRateKG
 	DailyAdjustmentKcal float64  `json:"dailyAdjustmentKcal"` // signed surplus/deficit
 	TargetCalories      float64  `json:"targetCalories"`
 	TargetProteinG      float64  `json:"targetProteinG"`
@@ -167,23 +191,13 @@ func Calculate(in Input) (Targets, error) {
 	t.BMR = math.Round(bmr)
 	t.TDEE = math.Round(bmr * mult)
 
+	t.WeeklyRateKG = WeeklyRate(in.Goal)
+	t.TimeframeWeeks = TimeframeWeeks(in.Goal, in.CurrentWeightKG, in.TargetWeightKG)
 	switch in.Goal {
 	case models.GoalBulk:
-		rate := (in.TargetWeightKG - in.CurrentWeightKG) / float64(in.TimeframeWeeks)
-		t.WeeklyRateKG = round(rate, 2)
-		t.DailyAdjustmentKcal = math.Round(rate * BulkKcalPerKG / 7)
-		if rate > MaxHealthyBulkKGPerWeek {
-			t.Warnings = append(t.Warnings, fmt.Sprintf(
-				"A gain of %.2f kg/week is faster than recommended; aim for 0.25-0.5 kg/week to prioritise lean muscle over fat.", rate))
-		}
+		t.DailyAdjustmentKcal = math.Round(t.WeeklyRateKG * BulkKcalPerKG / 7)
 	case models.GoalCut:
-		rate := (in.CurrentWeightKG - in.TargetWeightKG) / float64(in.TimeframeWeeks)
-		t.WeeklyRateKG = -round(rate, 2)
-		t.DailyAdjustmentKcal = -math.Round(rate * CutKcalPerKG / 7)
-		if rate > MaxHealthyCutKGPerWeek {
-			t.Warnings = append(t.Warnings, fmt.Sprintf(
-				"A loss of %.2f kg/week is faster than recommended; aim for at most 1 kg/week to preserve muscle.", rate))
-		}
+		t.DailyAdjustmentKcal = math.Round(t.WeeklyRateKG * CutKcalPerKG / 7)
 	}
 
 	t.TargetCalories = t.TDEE + t.DailyAdjustmentKcal
@@ -194,7 +208,7 @@ func Calculate(in Input) (Targets, error) {
 	if t.TargetCalories < floor {
 		t.TargetCalories = floor
 		t.Warnings = append(t.Warnings, fmt.Sprintf(
-			"Your daily target was raised to the %.0f kcal safety minimum; consider a longer timeframe.", floor))
+			"Your daily target was raised to the %.0f kcal safety minimum.", floor))
 	}
 
 	t.TargetProteinG, t.TargetCarbsG, t.TargetFatG = MacroSplit(t.TargetCalories, in.CurrentWeightKG)

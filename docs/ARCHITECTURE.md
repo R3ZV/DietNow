@@ -120,7 +120,7 @@ reported as `404`.
 | `POST /api/auth/login` | `{email, password}` | `200 {user, expiresAt}` + cookie | US-19 |
 | `POST /api/auth/logout` | – | `204` | US-19 |
 | `GET /api/auth/me` | – | `200 {user, expiresAt}` | US-19 |
-| `PUT /api/profile` | `{gender, birthDate, heightCm, currentWeightKg, activityLevel, goal, targetWeightKg?, timeframeWeeks?, timezone?}` | `200 {profile, warnings}` — profile includes `bmr`, `tdee`, `weeklyRateKg`, `dailyAdjustmentKcal`, `targetCalories`, `targetProteinG/CarbsG/FatG` | US-01…06, US-20 |
+| `PUT /api/profile` | `{gender, birthDate, heightCm, currentWeightKg, activityLevel, goal, targetWeightKg?, timezone?}` | `200 {profile, warnings}` — profile includes `bmr`, `tdee`, `weeklyRateKg` (fixed: +0.25 bulk, −0.5 cut), `timeframeWeeks` (derived from the weight difference; a sent value is ignored), `dailyAdjustmentKcal`, `targetCalories`, `targetProteinG/CarbsG/FatG` | US-01…06, US-20 |
 | `GET /api/profile` | – | `200 {profile, warnings: []}`, `404 profile_not_found` before onboarding | US-01…06 |
 | `GET /api/foods` | `?q=<2-100 chars>&limit=1..100` | `200 {foods}` — global + own private foods, nutrition per 100 g | US-09 |
 | `POST /api/meals` | `{date, mealType, foodId, grams}` (`0 < grams ≤ 2000`) | `201` entry with scaled, frozen `nutrition` | US-10 |

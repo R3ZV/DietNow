@@ -29,9 +29,10 @@ every pull request and on every push to `master`.
 The MVP is covered at three levels:
 
 - **Unit** (`backend/internal/nutrition`): the backlog examples (US-04 BMR 1720 /
-  TDEE 2666, US-05 +400 kcal → 3066, US-06 140 g P / 70 g F / ~450 g C), each
-  activity level, cut deficit and calorie floor, pace warnings at the 0.5 kg/week
-  boundary, every validation bound (just inside / just outside), and portion
+  TDEE 2666, US-05 +400 kcal at 0.5 kg/week, US-06 140 g P / 70 g F / ~450 g C), each
+  activity level, cut deficit and calorie floor, the fixed US-03 rates (+0.25 kg/week
+  bulk → +200 kcal → 2866 for the smoke profile, −0.5 kg/week cut) and the derived
+  timeframe (72.5 → 75 kg ≈ 10 weeks), every validation bound (just inside / just outside), and portion
   scaling (US-10: 80 g of 375 kcal/100 g = 300 kcal).
 - **Integration** (`backend/internal/httpapi/mvp_integration_test.go`, real
   PostgreSQL over HTTP):
