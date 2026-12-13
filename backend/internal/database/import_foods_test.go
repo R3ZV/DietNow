@@ -64,3 +64,20 @@ func TestDecodeFoundationInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestDecodeFoundationCategory(t *testing.T) {
+	food, err := decodeFoundationFood(json.RawMessage(`{"fdcId":1,"description":"Lentils","foodCategory":{"description":" Legumes and Legume Products "},"foodNutrients":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if food.FoodCategory != "Legumes and Legume Products" {
+		t.Fatalf("category: %q", food.FoodCategory)
+	}
+	food, err = decodeFoundationFood(json.RawMessage(`{"fdcId":2,"description":"No category","foodNutrients":[]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if food.FoodCategory != "" {
+		t.Fatalf("missing category: %q", food.FoodCategory)
+	}
+}
