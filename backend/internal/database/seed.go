@@ -35,6 +35,9 @@ func SeedDatabase(db *gorm.DB) error {
 		if err != nil {
 			return err
 		}
+		if err := seedScoredFoods(tx); err != nil {
+			return err
+		}
 		if err := seedPrivateFood(tx, user.ID); err != nil {
 			return err
 		}
@@ -97,8 +100,10 @@ func seedProfile(tx *gorm.DB, userID uint) error {
 // food search has data.
 func SeedFoodCatalog(db *gorm.DB) error {
 	return db.Transaction(func(tx *gorm.DB) error {
-		_, err := seedFoodCatalog(tx)
-		return err
+		if _, err := seedFoodCatalog(tx); err != nil {
+			return err
+		}
+		return seedScoredFoods(tx)
 	})
 }
 

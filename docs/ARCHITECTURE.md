@@ -139,6 +139,22 @@ than 0.5 kg/week (bulk) or 1 kg/week (cut) is saved but returned as a warning.
 Inputs are bounded: age 13–100, height 100–250 cm, weight 30–300 kg, 1–104
 weeks.
 
+**Longevity food scores** (`backend/internal/foodscore`): every food gets a
+0–100 longevity score with a breakdown whose points add up to the score, reason
+tags, a science note and, for curated foods, a comparison food. A curated list
+of 42 foods lives in Go (`catalog.go`) and is matched by USDA FDC id, or, for
+global foods without one, by normalized name alias; private foods are never
+curated. Any other food gets a deterministic estimate from its per-100 g
+nutrients: a baseline of 50, plus fiber, protein density, omega-3 and
+vitamins/minerals, minus sugar, sodium and an energy-dense penalty (range
+10–95). Tiers: green ≥ 70, yellow 40–69, red < 40. A meal's score weighs each
+item by E^0.25, where E is its energy in kcal (grams when the food has no energy
+value): dampened calorie weighting, so a large portion counts more without
+drowning out a small, potent one such as olive oil. Endpoints (authenticated):
+`GET /api/foods/{id}/score` (full breakdown), `GET /api/food-scores?ids=…`
+(compact, up to 100 ids, for badges) and `POST /api/meal-scores` (1–30 items of
+`{foodId, grams}`, returning each item's share and contribution).
+
 ## Configuration conventions
 
 - Configuration comes from **environment variables only**; nothing secret is
