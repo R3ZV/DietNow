@@ -4,11 +4,11 @@ import { useAuth } from '../auth/context';
 import { AccountActions } from '../components/AccountActions';
 import { ProfilePage } from './ProfilePage';
 import {
-  activities, browserTimezone, deduceGoal, goalLabels, targetWeightError, timeframeError, validateBiometrics, type Profile,
+  activities, browserTimezone, deduceGoal, formatRate, goalLabels, targetWeightError, validateBiometrics, weeksToTarget, WEEKLY_RATE_KG, type Profile,
 } from './profileForm';
 import './SettingsPage.css';
 
-type Form = { gender: string; birthDate: string; heightCm: string; currentWeightKg: string; activityLevel: string; targetWeightKg: string; timeframeWeeks: string };
+type Form = { gender: string; birthDate: string; heightCm: string; currentWeightKg: string; activityLevel: string; targetWeightKg: string };
 type Load = { state: 'loading' } | { state: 'ready'; profile: Profile } | { state: 'onboarding' } | { state: 'error' };
 
 const kcal = (n: number | undefined) => `${Math.round(n ?? 0).toLocaleString('en-US')} kcal`;
@@ -17,14 +17,7 @@ function toForm(p: Profile): Form {
   return {
     gender: p.gender, birthDate: p.birthDate, heightCm: String(p.heightCm), currentWeightKg: String(p.currentWeightKg),
     activityLevel: p.activityLevel, targetWeightKg: String(p.targetWeightKg || p.currentWeightKg),
-    timeframeWeeks: p.timeframeWeeks > 0 ? String(p.timeframeWeeks) : '',
   };
-}
-
-/** Signed weekly pace, e.g. "+0.27 kg/week"; "0 kg/week" for maintenance. */
-function formatRate(rate: number) {
-  const r = Math.round(rate * 100) / 100;
-  return r === 0 ? '0 kg/week' : `${r > 0 ? '+' : ''}${r.toFixed(2)} kg/week`;
 }
 
 /**
@@ -75,10 +68,7 @@ function SettingsForm({ initial }: { initial: Profile }) {
 
   const current = Number(form.currentWeightKg), target = Number(form.targetWeightKg);
   const weightsValid = !validateBiometrics(form).currentWeightKg && !targetWeightError(form.targetWeightKg);
-  const goal = weightsValid ? deduceGoal(current, target) : (saved.goal as keyof typeof goalLabels);
-  const changing = goal !== 'maintain';
-  const weeks = Number(form.timeframeWeeks);
-  const rate = changing && weightsValid && !timeframeError(form.timeframeWeeks) ? (target - current) / weeks : changing ? NaN : 0;
+  const goal = weightsValid ? deduceGoal(current, target) : saved.goal;
   const dirty = JSON.stringify(form) !== JSON.stringify(toForm(saved));
 
   function update(key: keyof Form, value: string) {
@@ -92,7 +82,6 @@ function SettingsForm({ initial }: { initial: Profile }) {
     const invalid = validateBiometrics(form);
     const targetError = targetWeightError(form.targetWeightKg);
     if (targetError) invalid.targetWeightKg = targetError;
-    if (changing && timeframeError(form.timeframeWeeks)) invalid.timeframeWeeks = timeframeError(form.timeframeWeeks);
     setErrors(invalid); setNotice(undefined); setFailure('');
     if (Object.keys(invalid).length) return;
 
@@ -103,7 +92,7 @@ function SettingsForm({ initial }: { initial: Profile }) {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           gender: form.gender, birthDate: form.birthDate, heightCm: Number(form.heightCm), currentWeightKg: current,
-          activityLevel: form.activityLevel, targetWeightKg: target, timeframeWeeks: changing ? weeks : 0,
+          activityLevel: form.activityLevel, targetWeightKg: target,
           timezone: saved.timezone || browserTimezone(),
         }),
       });
@@ -152,8 +141,8 @@ function SettingsForm({ initial }: { initial: Profile }) {
       <legend>Goal &amp; plan</legend>
       {readOnly('Goal', 'deduced-goal', goalLabels[goal] ?? goal, 'Set by your target weight')}
       {input('targetWeightKg', 'Target weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
-      {changing && input('timeframeWeeks', 'Timeframe (weeks)', 'number', { min: 1, max: 104, step: 1 })}
-      {readOnly('Weekly rate', 'weekly-rate', Number.isNaN(rate) ? '—' : formatRate(rate))}
+      {weightsValid && goal !== 'maintain' && readOnly('Timeframe (weeks)', 'timeframe', String(weeksToTarget(goal, current, target)))}
+      {readOnly('Weekly rate', 'weekly-rate', weightsValid ? formatRate(WEEKLY_RATE_KG[goal]) : '—')}
       {readOnly('Daily budget', 'daily-budget', kcal(saved.targetCalories), dirty ? 'Updates when you save' : undefined)}
     </fieldset>
 

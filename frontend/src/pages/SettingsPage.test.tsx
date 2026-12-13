@@ -6,8 +6,8 @@ import { SettingsPage } from './SettingsPage';
 // The mock's account (design/mockups section 5): bulking 73.4 -> 75 kg.
 const bulking = {
   gender: 'male', birthDate: '2003-06-14', heightCm: 180, currentWeightKg: 73.4, activityLevel: 'moderate',
-  goal: 'bulk', targetWeightKg: 75, timeframeWeeks: 6, weeklyRateKg: 0.27, timezone: 'Europe/Bucharest',
-  tdee: 2300, dailyAdjustmentKcal: 150, targetCalories: 2450,
+  goal: 'bulk', targetWeightKg: 75, timeframeWeeks: 7, weeklyRateKg: 0.25, timezone: 'Europe/Bucharest',
+  tdee: 2300, dailyAdjustmentKcal: 200, targetCalories: 2500,
 };
 const maintaining = { ...bulking, currentWeightKg: 75, goal: 'maintain', timeframeWeeks: 0, weeklyRateKg: 0, tdee: 2330, dailyAdjustmentKcal: 0, targetCalories: 2330 };
 const session = { user: { id: 1, email: 'dimitris@example.com', displayName: '' }, expiresAt: '2099-01-01T00:00:00Z' };
@@ -46,9 +46,10 @@ it('shows the account email, the profile and the plan as in the mock', async () 
   const plan = within(screen.getByRole('group', { name: 'Goal & plan' }));
   expect(plan.getByTestId('deduced-goal')).toHaveTextContent('Bulk');
   expect(plan.getByLabelText('Target weight (kg)')).toHaveValue(75);
-  expect(plan.getByLabelText('Timeframe (weeks)')).toHaveValue(6);
-  expect(plan.getByTestId('weekly-rate')).toHaveTextContent('+0.27 kg/week');
-  expect(plan.getByTestId('daily-budget')).toHaveTextContent('2,450 kcal');
+  expect(plan.getByTestId('timeframe')).toHaveTextContent('7');
+  expect(plan.queryByRole('spinbutton', { name: /Timeframe/ })).not.toBeInTheDocument();
+  expect(plan.getByTestId('weekly-rate')).toHaveTextContent('+0.25 kg/week');
+  expect(plan.getByTestId('daily-budget')).toHaveTextContent('2,500 kcal');
 
   expect(screen.getByText('Changing profile values recalculates your plan.')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Log out' })).toHaveClass('btn-danger');
@@ -60,15 +61,16 @@ it('Scenario 1: reaching the 75 kg target flips the goal to Maintain and recalcu
   fireEvent.change(await screen.findByLabelText('Weight (kg)'), { target: { value: '75' } });
 
   expect(screen.getByTestId('deduced-goal')).toHaveTextContent('Maintain');
-  expect(screen.queryByLabelText('Timeframe (weeks)')).not.toBeInTheDocument();
+  expect(screen.queryByTestId('timeframe')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
 
-  expect(await screen.findByRole('status')).toHaveTextContent('Plan recalculated. Daily budget: 2,450 → 2,330 kcal.');
+  expect(await screen.findByRole('status')).toHaveTextContent('Plan recalculated. Daily budget: 2,500 → 2,330 kcal.');
   expect(screen.getByTestId('daily-budget')).toHaveTextContent('2,330 kcal');
   expect(screen.getByTestId('weekly-rate')).toHaveTextContent('0 kg/week');
   const body = putBody(fetchMock);
-  expect(body).toMatchObject({ currentWeightKg: 75, targetWeightKg: 75, timeframeWeeks: 0, timezone: 'Europe/Bucharest' });
+  expect(body).toMatchObject({ currentWeightKg: 75, targetWeightKg: 75, timezone: 'Europe/Bucharest' });
   expect(body).not.toHaveProperty('goal');
+  expect(body).not.toHaveProperty('timeframeWeeks');
 });
 
 it('Scenario 2: the goal is read-only and follows the target weight', async () => {
@@ -80,7 +82,7 @@ it('Scenario 2: the goal is read-only and follows the target weight', async () =
 
   fireEvent.change(screen.getByLabelText('Target weight (kg)'), { target: { value: '70' } });
   expect(screen.getByTestId('deduced-goal')).toHaveTextContent('Cut');
-  expect(screen.getByTestId('weekly-rate')).toHaveTextContent('-0.57 kg/week');
+  expect(screen.getByTestId('weekly-rate')).toHaveTextContent('-0.5 kg/week');
 });
 
 it('Scenario 3: logging out ends the session and shows the login screen', async () => {
@@ -110,16 +112,19 @@ it('rejects an unrealistic weight without saving', async () => {
   expect(putBody(fetchMock)).toBeUndefined();
 });
 
-it('asks for a timeframe when a new target starts a bulk or cut', async () => {
-  const fetchMock = mockApi(maintaining);
+it('saves a new bulk target with a derived timeframe', async () => {
+  const fetchMock = mockApi(maintaining, { ...bulking, currentWeightKg: 75, targetWeightKg: 80, timeframeWeeks: 20 });
   render();
   await screen.findByLabelText('Weight (kg)');
   expect(screen.getByTestId('deduced-goal')).toHaveTextContent('Maintain');
   fireEvent.change(screen.getByLabelText('Target weight (kg)'), { target: { value: '80' } });
   expect(screen.getByTestId('deduced-goal')).toHaveTextContent('Bulk');
   fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
-  expect(screen.getByText(/whole number of weeks/)).toBeInTheDocument();
-  expect(putBody(fetchMock)).toBeUndefined();
+  await screen.findByRole('status');
+  expect(screen.getByTestId('timeframe')).toHaveTextContent('20');
+  const body = putBody(fetchMock);
+  expect(body).toMatchObject({ currentWeightKg: 75, targetWeightKg: 80 });
+  expect(body).not.toHaveProperty('timeframeWeeks');
 });
 
 it('shows the onboarding intake when the user has no profile yet', async () => {

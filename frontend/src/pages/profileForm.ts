@@ -5,8 +5,8 @@ export type Goal = 'bulk' | 'cut' | 'maintain';
 /** The profile as GET/PUT /api/profile return it. */
 export interface Profile {
   gender: string; birthDate: string; heightCm: number; currentWeightKg: number; activityLevel: string;
-  goal: string; targetWeightKg: number; timeframeWeeks: number; timezone: string;
-  weeklyRateKg?: number; tdee?: number; dailyAdjustmentKcal?: number; targetCalories?: number;
+  goal: Goal; targetWeightKg: number; timeframeWeeks: number; timezone: string;
+  weeklyRateKg: number; tdee?: number; dailyAdjustmentKcal?: number; targetCalories?: number;
 }
 
 export const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
@@ -43,9 +43,21 @@ export function validateBiometrics(f: { gender: string; birthDate: string; heigh
 }
 
 export const targetWeightError = (raw: string) => outside(raw, 30, 300) ? 'Enter a target weight between 30 and 300 kg.' : '';
-export function timeframeError(raw: string) {
-  const weeks = Number(raw);
-  return !raw || !Number.isInteger(weeks) || weeks < 1 || weeks > 104 ? 'Enter a whole number of weeks between 1 and 104.' : '';
+
+// US-03: the weekly rate is fixed per direction (mirrors the API's nutrition.WeeklyRate),
+// so there is no timeframe input and no pace to get wrong.
+export const WEEKLY_RATE_KG: Record<string, number> = { bulk: 0.25, cut: -0.5, maintain: 0 };
+
+/** Whole weeks to reach the target at the goal's fixed rate, e.g. +2.5 kg at 0.25 kg/week = 10. */
+export function weeksToTarget(goal: string, current: number, target: number) {
+  const rate = WEEKLY_RATE_KG[goal];
+  if (!rate) return 0;
+  return Math.max(1, Math.ceil(Number((Math.abs(target - current) / Math.abs(rate)).toFixed(6))));
+}
+
+/** Weekly rate, e.g. "+0.25 kg/week" or "-0.5 kg/week". */
+export function formatRate(rate: number) {
+  return `${rate > 0 ? '+' : ''}${rate} kg/week`;
 }
 
 export const browserTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';

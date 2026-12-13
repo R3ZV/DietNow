@@ -1,38 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '../api/client';
-import { activities, browserTimezone, targetWeightError, timeframeError, validateBiometrics } from './profileForm';
+import { activities, browserTimezone, formatRate, targetWeightError, validateBiometrics, weeksToTarget, WEEKLY_RATE_KG, type Profile } from './profileForm';
 import './ProfilePage.css';
 
 type Intake = {
   gender: string; birthDate: string; heightCm: string; currentWeightKg: string; activityLevel: string;
   goal: string; targetWeightKg: string;
 };
-type NumericKey = 'heightCm' | 'currentWeightKg' | 'targetWeightKg';
-type Profile = Omit<Intake, NumericKey> & {
-  heightCm: number; currentWeightKg: number; targetWeightKg: number; timezone: string;
-  /** Both derived by the API from the goal and weight difference (US-03). */
-  weeklyRateKg: number; timeframeWeeks: number;
-};
-const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '', timeframeWeeks: '' };
+const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '' };
 const goals = [['maintain', 'Maintain'], ['bulk', 'Bulk (gain weight)'], ['cut', 'Cut (lose weight)']];
 const BULK_TARGET_ERROR = 'For a bulk goal, your target weight must be greater than your current weight.';
 const CUT_TARGET_ERROR = 'For a cut goal, your target weight must be lower than your current weight.';
-// US-03: the weekly rate is fixed per direction (mirrors the API's nutrition.WeeklyRate),
-// so there is no timeframe input and no pace to get wrong.
-const WEEKLY_RATE_KG: Record<string, number> = { bulk: 0.25, cut: -0.5 };
-
-/** Whole weeks to reach the target at the goal's fixed rate, e.g. +2.5 kg at 0.25 kg/week = 10. */
-function weeksToTarget(goal: string, current: number, target: number) {
-  const rate = WEEKLY_RATE_KG[goal];
-  if (!rate) return 0;
-  return Math.max(1, Math.ceil(Number((Math.abs(target - current) / Math.abs(rate)).toFixed(6))));
-}
-
-/** Weekly rate, e.g. "+0.25 kg/week" or "-0.5 kg/week". */
-function formatRate(rate: number) {
-  return `${rate > 0 ? '+' : ''}${rate} kg/week`;
-}
-
 /** Net weight differential, e.g. "+5 kg" or "-3.5 kg". */
 function formatDifferential(current: number, target: number) {
   const diff = Math.round((target - current) * 10) / 10;
@@ -95,7 +73,6 @@ export function ProfilePage() {
       if (targetWeightError(form.targetWeightKg)) invalid.targetWeightKg = targetWeightError(form.targetWeightKg);
       else if (!invalid.currentWeightKg && form.goal === 'bulk' && target <= current) invalid.targetWeightKg = BULK_TARGET_ERROR;
       else if (!invalid.currentWeightKg && form.goal === 'cut' && target >= current) invalid.targetWeightKg = CUT_TARGET_ERROR;
-      if (timeframeError(form.timeframeWeeks)) invalid.timeframeWeeks = timeframeError(form.timeframeWeeks);
     }
     setErrors(invalid); setSaved(false); setWarnings([]);
     setMessage(invalid.targetWeightKg === BULK_TARGET_ERROR || invalid.targetWeightKg === CUT_TARGET_ERROR ? invalid.targetWeightKg : '');
@@ -106,7 +83,7 @@ export function ProfilePage() {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: current,
           timezone: profile?.timezone || browserTimezone(),
-          targetWeightKg: changingWeight ? target : current, timeframeWeeks: changingWeight ? Number(form.timeframeWeeks) : 0 }),
+          targetWeightKg: changingWeight ? target : current }),
       });
       setProfile(result.profile); setForm(toForm(result.profile)); setWarnings(result.warnings ?? []); setSaved(true);
     } catch (error) {

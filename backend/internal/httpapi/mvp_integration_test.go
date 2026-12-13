@@ -431,13 +431,13 @@ func TestProfileSettingsRecalibration(t *testing.T) {
 	res, body := c.do("PUT", "/api/profile", settings)
 	expectStatus(t, res, http.StatusOK, body)
 	bulk := body["profile"].(map[string]any)
-	if bulk["goal"] != "bulk" || num(bulk, "dailyAdjustmentKcal") <= 0 {
+	if bulk["goal"] != "bulk" || num(bulk, "dailyAdjustmentKcal") <= 0 || bulk["timeframeWeeks"] != 20.0 || bulk["weeklyRateKg"] != 0.25 {
 		t.Fatalf("deduced bulk: %v", bulk)
 	}
 
 	// Scenario 1: weight reaches the 75 kg target -> Maintain, surplus removed,
 	// TDEE recomputed for the heavier body weight.
-	res, body = c.do("PUT", "/api/profile", with(settings, "currentWeightKg", 75, "timeframeWeeks", 0))
+	res, body = c.do("PUT", "/api/profile", with(settings, "currentWeightKg", 75))
 	expectStatus(t, res, http.StatusOK, body)
 	p := body["profile"].(map[string]any)
 	if p["goal"] != "maintain" || num(p, "dailyAdjustmentKcal") != 0 || num(p, "weeklyRateKg") != 0 || num(p, "timeframeWeeks") != 0 {
@@ -454,11 +454,7 @@ func TestProfileSettingsRecalibration(t *testing.T) {
 	res, body = c.do("PUT", "/api/profile", with(settings, "currentWeightKg", 75, "targetWeightKg", 70))
 	expectStatus(t, res, http.StatusOK, body)
 	p = body["profile"].(map[string]any)
-	if p["goal"] != "cut" || num(p, "dailyAdjustmentKcal") >= 0 {
+	if p["goal"] != "cut" || num(p, "dailyAdjustmentKcal") >= 0 || p["timeframeWeeks"] != 10.0 || p["weeklyRateKg"] != -0.5 {
 		t.Errorf("deduced cut: %v", p)
 	}
-
-	// A changing goal still needs a timeframe.
-	res, body = c.do("PUT", "/api/profile", with(settings, "timeframeWeeks", 0))
-	expectStatus(t, res, http.StatusBadRequest, body)
 }
