@@ -37,6 +37,25 @@ func TestNameMatches(t *testing.T) {
 	}
 }
 
+func TestWithoutAmount(t *testing.T) {
+	for item, want := range map[string]string{
+		" 3 eggs ":           "eggs",
+		"some potatoes":      "potatoes",
+		"a can of tuna":      "tuna",
+		"2 cans of tomatoes": "tomatoes",
+		"200g rice":          "rice",
+		"3 ouă":              "ouă",
+		"chicken breast":     "chicken breast",
+		"olive oil":          "olive oil",
+		"a":                  "a", // only an amount: kept
+		"some":               "some",
+	} {
+		if got := withoutAmount(item); got != want {
+			t.Errorf("withoutAmount(%q) = %q, want %q", item, got, want)
+		}
+	}
+}
+
 func TestIsPantryStaple(t *testing.T) {
 	for name, want := range map[string]bool{
 		"Salt, table":                     true,
@@ -149,6 +168,7 @@ func TestShowRecipeOnHandAccepts(t *testing.T) {
 		// The model names the language; the card does not detect it.
 		{"Romanian", "Am ouă și spanac. Vreau un mic dejun.", fridgeArgs([][2]float64{{1, 100}, {3, 60}}, "ouă", 1, "spanac", 3)},
 		{"singular of a plural", fridgeQuestion, fridgeArgs([][2]float64{{1, 100}}, "egg", 1)},
+		{"amount left in", "I have 3 eggs. Give me a breakfast recipe.", fridgeArgs([][2]float64{{1, 100}}, "3 eggs", 1)},
 	} {
 		if got := fridgeTurn(c.question).showRecipe(c.args); !strings.HasPrefix(got, "Shown:") {
 			t.Errorf("%s: %q", c.name, got)
@@ -197,10 +217,12 @@ func TestShowRecipeSchemaOnHand(t *testing.T) {
 		if err := json.Unmarshal(tool.Parameters, &schema); err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := schema.Properties["onHand"]; !ok || slices.Contains(schema.Required, "onHand") {
-			t.Errorf("onHand must be an optional property: %s", tool.Parameters)
+		// Strict tools need every property in required: onHand is an empty
+		// array for an ordinary recipe.
+		if _, ok := schema.Properties["onHand"]; !ok || !slices.Contains(schema.Required, "onHand") {
+			t.Errorf("onHand must be a required property: %s", tool.Parameters)
 		}
-		if !strings.Contains(tool.Description, "give onHand") {
+		if !strings.Contains(tool.Description, "Give onHand") {
 			t.Errorf("description %q", tool.Description)
 		}
 		return
@@ -246,5 +268,38 @@ func TestPickFoods(t *testing.T) {
 		if names(got) != c.want || processed != c.processed {
 			t.Errorf("pickFoods(%q) = %s, %v; want %s, %v", c.query, names(got), processed, c.want, c.processed)
 		}
+	}
+}
+
+// Groq sends the tools as strict functions, which it rejects unless every
+// object lists all of its properties in required (an optional one would fail
+// every Coach request with a 400).
+func TestCoachToolsAreStrictSchemas(t *testing.T) {
+	var check func(path string, schema map[string]any)
+	check = func(path string, schema map[string]any) {
+		if props, ok := schema["properties"].(map[string]any); ok {
+			if schema["additionalProperties"] != false {
+				t.Errorf("%s: additionalProperties must be false", path)
+			}
+			required, _ := schema["required"].([]any)
+			for name, prop := range props {
+				if !slices.Contains(required, any(name)) {
+					t.Errorf("%s: property %q is not in required", path, name)
+				}
+				if sub, ok := prop.(map[string]any); ok {
+					check(path+"."+name, sub)
+				}
+			}
+		}
+		if items, ok := schema["items"].(map[string]any); ok {
+			check(path+"[]", items)
+		}
+	}
+	for _, tool := range coachTools {
+		var schema map[string]any
+		if err := json.Unmarshal(tool.Parameters, &schema); err != nil {
+			t.Fatalf("%s: %v", tool.Name, err)
+		}
+		check(tool.Name, schema)
 	}
 }

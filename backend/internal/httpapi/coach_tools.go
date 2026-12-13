@@ -29,8 +29,8 @@ var coachTools = []coach.Tool{
 	},
 	{
 		Name:        "show_recipe",
-		Description: "Show the user one recipe card they can log or save. Use only food ids from search_foods; the app computes the nutrition. When the user listed foods they have, give onHand.",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["language","name","mealType","minutes","ingredients","steps"],"properties":{
+		Description: "Show the user one recipe card they can log or save. Use only food ids from search_foods; the app computes the nutrition. Give onHand only when the user listed foods they have; otherwise an empty array.",
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["language","name","mealType","minutes","ingredients","steps","onHand"],"properties":{
 			"language":{"type":"string","description":"the language of the user's latest message, e.g. English, Romanian"},
 			"name":{"type":"string"},
 			"mealType":{"type":"string","enum":["breakfast","lunch","dinner","snack"]},
@@ -38,7 +38,7 @@ var coachTools = []coach.Tool{
 			"ingredients":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["foodId","grams"],"properties":{
 				"foodId":{"type":"integer"},"grams":{"type":"number"}}}},
 			"steps":{"type":"array","items":{"type":"string"}},
-			"onHand":{"type":"array","description":"only when the user listed foods they have: each one in the user's own words, with the id of the card food that uses it","items":{"type":"object","additionalProperties":false,"required":["item","foodId"],"properties":{
+			"onHand":{"type":"array","description":"the foods the user said they have, each named in the user's own words without amounts (eggs, not 3 eggs), with the id of the card food that uses it; an empty array when they listed none","items":{"type":"object","additionalProperties":false,"required":["item","foodId"],"properties":{
 				"item":{"type":"string"},"foodId":{"type":"integer"}}}}}}`),
 	},
 }
@@ -141,7 +141,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) (string, int) 
 	foods, processed := pickFoods(foods, in.Query)
 	if len(foods) == 0 {
 		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
-		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query), 0
+		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white. If a second search for a food finds nothing, it is not in the catalog: do without it and say so.", in.Query), 0
 	}
 	if t.found == nil {
 		t.found = map[uint]models.Food{}
@@ -319,6 +319,25 @@ func (t *coachTurn) showRecipe(args string) string {
 		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, uses, language)
 }
 
+// amountWords lead an amount the card's "Uses what you have" need not repeat.
+var amountWords = []string{"a", "an", "some", "few", "couple", "of", "half", "handful", "bunch", "piece", "pieces", "can", "cans"}
+
+// withoutAmount trims an onHand item and drops a leading amount: "3 eggs" and
+// "some potatoes" become "eggs" and "potatoes". The model is asked to leave
+// amounts out but does not always. An item that is only an amount is kept.
+func withoutAmount(item string) string {
+	item = strings.TrimSpace(item)
+	rest := item
+	for {
+		word, after, _ := strings.Cut(rest, " ")
+		if after == "" || !(strings.ContainsFunc(word, unicode.IsDigit) || slices.Contains(amountWords, strings.ToLower(word))) {
+			break
+		}
+		rest = strings.TrimSpace(after)
+	}
+	return rest
+}
+
 // onHandItem is one food the user said they have, and the card food that uses it.
 type onHandItem struct {
 	Item   string `json:"item"`
@@ -334,7 +353,7 @@ func (t *coachTurn) checkOnHand(recipe *models.Recipe, onHand []onHandItem, list
 	}
 	covered := map[uint]bool{}
 	for _, e := range onHand {
-		item := strings.TrimSpace(e.Item)
+		item := withoutAmount(e.Item)
 		switch {
 		case item == "" || utf8.RuneCountInString(item) > maxOnHandItem:
 			return fmt.Sprintf("Error: each onHand item must be 1-%d characters.", maxOnHandItem)
