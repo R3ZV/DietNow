@@ -1,10 +1,9 @@
 import { AuthProvider } from './auth/AuthProvider';
 import { Outlet, type RouteObject } from 'react-router-dom';
-import { AccountActions } from './components/AccountActions';
 import { Layout } from './components/Layout';
 import { CoachPage } from './pages/CoachPage';
 import { FavoritesPage } from './pages/FavoritesPage';
-import { ProfilePage } from './pages/ProfilePage';
+import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
@@ -40,7 +39,7 @@ export const routes: RouteObject[] = [
           { path: 'add', element: <TrackerPage addOnly /> },
           { path: 'favorites', element: <FavoritesPage /> },
           { path: 'chat', element: <CoachPage /> },
-          { path: 'profile', element: <><ProfilePage /><AccountActions /></> },
+          { path: 'profile', element: <SettingsPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

@@ -47,7 +47,7 @@ describe('app routing and layout', () => {
     ['/chat', /coach/i, 'Coach'],
     ['/add', /add food/i, 'Add food'],
     ['/favorites', /favorites/i, 'Favorites'],
-    ['/profile', /profile/i, 'Settings'],
+    ['/profile', /settings/i, 'Settings'],
   ])('routes %s to its page and marks its tab current', async (path, heading, tab) => {
     mockFetch(404, { error: { code: 'not_found' } });
     if (path === '/profile') mockFetch(404, { error: { code: 'profile_not_found' } });

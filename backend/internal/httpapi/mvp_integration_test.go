@@ -410,3 +410,47 @@ func TestMVPFoodSearchBoundaries(t *testing.T) {
 	res, body = c.do("GET", "/api/foods?q=chicken&limit=0", nil)
 	expectStatus(t, res, http.StatusBadRequest, body)
 }
+
+// US-20: Settings sends no goal; the server deduces it from current vs target
+// weight and recalculates TDEE and the daily budget on every save.
+func TestProfileSettingsRecalibration(t *testing.T) {
+	e := setup(t)
+	c := e.newClient()
+	c.register(e.uniqueEmail("settings"))
+	settings := with(validProfile(), "goal", nil)
+
+	// Target above current: deduced bulk with a surplus.
+	res, body := c.do("PUT", "/api/profile", settings)
+	expectStatus(t, res, http.StatusOK, body)
+	bulk := body["profile"].(map[string]any)
+	if bulk["goal"] != "bulk" || num(bulk, "dailyAdjustmentKcal") <= 0 {
+		t.Fatalf("deduced bulk: %v", bulk)
+	}
+
+	// Scenario 1: weight reaches the 75 kg target -> Maintain, surplus removed,
+	// TDEE recomputed for the heavier body weight.
+	res, body = c.do("PUT", "/api/profile", with(settings, "currentWeightKg", 75, "timeframeWeeks", 0))
+	expectStatus(t, res, http.StatusOK, body)
+	p := body["profile"].(map[string]any)
+	if p["goal"] != "maintain" || num(p, "dailyAdjustmentKcal") != 0 || num(p, "weeklyRateKg") != 0 || num(p, "timeframeWeeks") != 0 {
+		t.Errorf("maintain after reaching target: %v", p)
+	}
+	if num(p, "tdee") <= num(bulk, "tdee") || num(p, "targetCalories") != num(p, "tdee") {
+		t.Errorf("TDEE/budget not recalculated: before %v, after %v", bulk, p)
+	}
+	if num(p, "targetWeightKg") != 75 {
+		t.Errorf("target weight kept: %v", p)
+	}
+
+	// Target below current: deduced cut with a deficit.
+	res, body = c.do("PUT", "/api/profile", with(settings, "currentWeightKg", 75, "targetWeightKg", 70))
+	expectStatus(t, res, http.StatusOK, body)
+	p = body["profile"].(map[string]any)
+	if p["goal"] != "cut" || num(p, "dailyAdjustmentKcal") >= 0 {
+		t.Errorf("deduced cut: %v", p)
+	}
+
+	// A changing goal still needs a timeframe.
+	res, body = c.do("PUT", "/api/profile", with(settings, "timeframeWeeks", 0))
+	expectStatus(t, res, http.StatusBadRequest, body)
+}

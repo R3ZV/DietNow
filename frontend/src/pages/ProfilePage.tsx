@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError, apiFetch } from '../api/client';
+import { activities, browserTimezone, targetWeightError, timeframeError, validateBiometrics } from './profileForm';
 import './ProfilePage.css';
 
 type Intake = {
@@ -11,7 +12,6 @@ type Profile = Omit<Intake, NumericKey> & {
   heightCm: number; currentWeightKg: number; targetWeightKg: number; timeframeWeeks: number; timezone: string;
 };
 const empty: Intake = { gender: '', birthDate: '', heightCm: '', currentWeightKg: '', activityLevel: '', goal: 'maintain', targetWeightKg: '', timeframeWeeks: '' };
-const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
 const goals = [['maintain', 'Maintain'], ['bulk', 'Bulk (gain weight)'], ['cut', 'Cut (lose weight)']];
 const BULK_TARGET_ERROR = 'For a bulk goal, your target weight must be greater than your current weight.';
 const CUT_TARGET_ERROR = 'For a cut goal, your target weight must be lower than your current weight.';
@@ -70,23 +70,13 @@ export function ProfilePage() {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const invalid: Record<string, string> = {};
-    if (!['male', 'female'].includes(form.gender)) invalid.gender = 'Select a gender.';
-    const birth = new Date(`${form.birthDate}T00:00:00`);
-    const today = new Date();
-    let age = today.getFullYear() - birth.getFullYear();
-    if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
-    if (!form.birthDate || Number.isNaN(birth.getTime()) || age < 13 || age > 100) invalid.birthDate = 'Enter a birth date for an age between 13 and 100.';
-    if (!form.heightCm || Number(form.heightCm) < 100 || Number(form.heightCm) > 250) invalid.heightCm = 'Enter a height between 100 and 250 cm.';
-    if (!form.currentWeightKg || current < 30 || current > 300) invalid.currentWeightKg = 'Enter a weight between 30 and 300 kg.';
-    if (!activities.some(([value]) => value === form.activityLevel)) invalid.activityLevel = 'Select an activity level.';
+    const invalid = validateBiometrics(form);
     if (!goals.some(([value]) => value === form.goal)) invalid.goal = 'Select a goal.';
     if (changingWeight) {
-      if (!form.targetWeightKg || target < 30 || target > 300) invalid.targetWeightKg = 'Enter a target weight between 30 and 300 kg.';
+      if (targetWeightError(form.targetWeightKg)) invalid.targetWeightKg = targetWeightError(form.targetWeightKg);
       else if (!invalid.currentWeightKg && form.goal === 'bulk' && target <= current) invalid.targetWeightKg = BULK_TARGET_ERROR;
       else if (!invalid.currentWeightKg && form.goal === 'cut' && target >= current) invalid.targetWeightKg = CUT_TARGET_ERROR;
-      const weeks = Number(form.timeframeWeeks);
-      if (!form.timeframeWeeks || !Number.isInteger(weeks) || weeks < 1 || weeks > 104) invalid.timeframeWeeks = 'Enter a whole number of weeks between 1 and 104.';
+      if (timeframeError(form.timeframeWeeks)) invalid.timeframeWeeks = timeframeError(form.timeframeWeeks);
     }
     setErrors(invalid); setSaved(false); setWarnings([]);
     setMessage(invalid.targetWeightKg === BULK_TARGET_ERROR || invalid.targetWeightKg === CUT_TARGET_ERROR ? invalid.targetWeightKg : '');
@@ -96,7 +86,7 @@ export function ProfilePage() {
       const result = await apiFetch<{ profile: Profile; warnings?: string[] }>('/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: current,
-          timezone: profile?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+          timezone: profile?.timezone || browserTimezone(),
           targetWeightKg: changingWeight ? target : current, timeframeWeeks: changingWeight ? Number(form.timeframeWeeks) : 0 }),
       });
       setProfile(result.profile); setForm(toForm(result.profile)); setWarnings(result.warnings ?? []); setSaved(true);
