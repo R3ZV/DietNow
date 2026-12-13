@@ -1,0 +1,46 @@
+/* Food search filters (#62): same bottom-sheet geometry as .weight-sheet. */
+.filter-sheet {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 34rem);
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: .6rem 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+.filter-sheet::backdrop { background: rgb(0 0 0 / 65%); }
+.filter-sheet::before {
+  content: ''; display: block; width: 2.5rem; height: .25rem;
+  margin: 0 auto; border-radius: 1rem; background: var(--muted);
+}
+.filter-sheet fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.filter-sheet legend { margin: 1.25rem 0 .6rem; padding: 0; font-size: .9rem; font-weight: 700; }
+
+/* Native inputs stay focusable but invisible; the labels carry the look. */
+.filter-sheet input {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.segment-row { display: flex; padding: 4px; border-radius: 12px; background: var(--track); }
+.segment {
+  flex: 1; padding: .55rem 0; border-radius: 9px; text-align: center;
+  font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.segment:has(input:checked) { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / 12%); }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.chip {
+  padding: .45rem .95rem; border-radius: 999px; border: 1.5px solid var(--border);
+  background: var(--surface); font-size: .85rem; font-weight: 600; color: var(--muted); cursor: pointer;
+}
+.chip:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.segment:has(input:focus-visible), .chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.filter-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; padding-top: 1.5rem; }
+.app-main .filter-reset { width: 100%; background: transparent; border: 1px solid var(--border); }
+.app-main .filter-apply { width: 100%; background: var(--accent); color: #0a1c10; font-weight: 700; }
