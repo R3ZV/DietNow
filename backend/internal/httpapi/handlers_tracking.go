@@ -367,5 +367,5 @@ func (s *server) listWeights(w http.ResponseWriter, r *http.Request) {
 	if logs == nil {
 		logs = []models.WeightLog{}
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"entries": logs, "signupWeightKg": user.SignupWeightKG})
+	WriteJSON(w, http.StatusOK, map[string]any{"entries": logs})
 }

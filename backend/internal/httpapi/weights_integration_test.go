@@ -5,19 +5,14 @@ import (
 	"testing"
 )
 
-func TestSignupBaselineWithoutHistory(t *testing.T) {
+func TestNewAccountHasEmptyWeightHistory(t *testing.T) {
 	e := setup(t)
 	c := e.newClient()
-	payload := map[string]any{"email": e.uniqueEmail("baseline"), "password": testPassword, "startingWeightKg": 301}
-	res, body := c.do("POST", "/api/auth/register", payload)
-	expectStatus(t, res, http.StatusBadRequest, body)
-	payload["startingWeightKg"] = 75.6
-	res, body = c.do("POST", "/api/auth/register", payload)
-	expectStatus(t, res, http.StatusCreated, body)
-	res, body = c.do("GET", "/api/weights?from=2026-11-01&to=2026-11-30", nil)
+	c.register(e.uniqueEmail("new-account"))
+	res, body := c.do("GET", "/api/weights?from=2026-11-01&to=2026-11-30", nil)
 	expectStatus(t, res, http.StatusOK, body)
-	if body["signupWeightKg"] != 75.6 || len(body["entries"].([]any)) != 0 {
-		t.Fatalf("expected signup baseline with no weigh-ins: %v", body)
+	if len(body["entries"].([]any)) != 0 {
+		t.Fatalf("expected no weigh-ins for a new account: %v", body)
 	}
 }
 

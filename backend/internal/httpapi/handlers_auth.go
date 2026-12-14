@@ -2,7 +2,6 @@ package httpapi
 
 import (
 	"errors"
-	"math"
 	"net"
 	"net/http"
 	"time"
@@ -24,18 +23,11 @@ type authResponse struct {
 
 // POST /api/auth/register
 func (s *server) register(w http.ResponseWriter, r *http.Request) {
-	var in struct {
-		credentials
-		StartingWeightKG *float64 `json:"startingWeightKg"`
-	}
+	var in credentials
 	if !decodeJSON(w, r, &in) {
 		return
 	}
-	if kg := in.StartingWeightKG; kg != nil && (*kg < 30 || *kg > 300 || math.Round(*kg*10) != *kg*10) {
-		WriteValidationError(w, map[string]string{"startingWeightKg": "Enter 30–300 kg with at most one decimal place."})
-		return
-	}
-	user, err := s.auth.Register(r.Context(), in.Email, in.Password, in.DisplayName, in.StartingWeightKG)
+	user, err := s.auth.Register(r.Context(), in.Email, in.Password, in.DisplayName)
 	switch {
 	case errors.Is(err, auth.ErrInvalidEmail):
 		WriteValidationError(w, map[string]string{"email": err.Error()})
