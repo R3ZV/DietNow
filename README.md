@@ -73,6 +73,18 @@ Missing nutrients remain absent in the original entries, although the existing
 numeric API fields still represent missing values as zero. Negative USDA
 carbohydrate-by-difference values are clamped to zero in the tracking fields only.
 
+Search results can be filtered and sorted from the Filters button (#62). Sort by
+relevance, protein (most first) or calories (fewest first); closer name matches
+always stay above farther ones. Diet tags combine with AND, per 100 g and inclusive:
+high protein is at least 10 g protein, low fat at most 3 g fat, low carb at most
+5 g carbs. Vegetarian means a USDA category without meat or fish (vegetables,
+grains, fruit, dairy and eggs, legumes, nuts, fats, baked goods, sweets, drinks,
+spices, soups and sauces) and no meat or fish word in the name; seeded and private
+foods have no category, so they are never vegetarian. Max kcal keeps foods below
+100, 200 or 400 kcal per 100 g. Missing USDA nutrients count as zero. The importer
+stores each food's USDA category, so existing databases need `make import-dataset`
+re-run once.
+
 Food search uses PostgreSQL's `fuzzystrmatch` Levenshtein distance. Each query word
 is compared to all words in a food name; minimum distances are summed and the
 closest foods rank first. Case is ignored and literal fragments score zero.

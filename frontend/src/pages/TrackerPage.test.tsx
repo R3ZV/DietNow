@@ -286,3 +286,54 @@ function emptyDay(date: string) {
     })),
   };
 }
+
+describe('food search filters across add-flow steps (#62)', () => {
+  beforeAll(() => {
+    // jsdom does not implement native modal dialogs.
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  const chicken = { id: 3, name: 'Chicken Breast, cooked', nutrition: { caloriesKcal: 165, proteinG: 31, carbsG: 0, fatG: 3.6 } };
+
+  function applyFilter(name: string) {
+    fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+    fireEvent.click(screen.getByRole(name === 'Protein' ? 'radio' : 'checkbox', { name }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+  }
+
+  it('keeps the filters after picking a food and opening another meal', async () => {
+    mockFetch(200, summary('2026-11-16'));
+    renderPage('/tracker', <TrackerPage />);
+    const lunch = await screen.findByRole('region', { name: 'Lunch' });
+    fireEvent.click(within(lunch).getByRole('button', { name: 'Add Food' }));
+    applyFilter('High protein');
+    mockFetch(200, { foods: [chicken] });
+    fireEvent.change(within(lunch).getByLabelText('Search food'), { target: { value: 'Chicken' } });
+    fireEvent.click(within(lunch).getByRole('button', { name: 'Search' }));
+    fireEvent.click(await within(lunch).findByRole('button', { name: /^Chicken Breast/ }));
+    expect(within(lunch).getByLabelText('Grams of Chicken Breast, cooked')).toBeInTheDocument();
+
+    const dinner = screen.getByRole('region', { name: 'Dinner' });
+    fireEvent.click(within(dinner).getByRole('button', { name: 'Add Food' }));
+
+    expect(within(dinner).getByRole('button', { name: 'Filters (1 active)' })).toHaveClass('has-filters');
+    const fetchMock = mockFetch(200, { foods: [chicken] });
+    fireEvent.change(within(dinner).getByLabelText('Search food'), { target: { value: 'Rice' } });
+    fireEvent.click(within(dinner).getByRole('button', { name: 'Search' }));
+    await within(dinner).findByRole('button', { name: /^Chicken Breast/ });
+    expect(fetchMock).toHaveBeenCalledWith('/api/foods?q=Rice&tags=high-protein', expect.anything());
+  });
+
+  it('keeps the filters when leaving and returning to the + tab', async () => {
+    mockFetch(200, summary('2026-11-16'));
+    const { unmount } = renderPage('/add', <TrackerPage addOnly />);
+    await screen.findByLabelText('Meal');
+    applyFilter('Protein');
+    unmount();
+
+    renderPage('/add', <TrackerPage addOnly />);
+    expect(await screen.findByRole('button', { name: 'Filters (1 active)' })).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Meal'), { target: { value: 'snack' } });
+    expect(screen.getByRole('button', { name: 'Filters (1 active)' })).toBeInTheDocument();
+  });
+});
