@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -28,15 +29,17 @@ var coachTools = []coach.Tool{
 	},
 	{
 		Name:        "show_recipe",
-		Description: "Show the user one recipe card they can log or save. Use only food ids from search_foods; the app computes the nutrition.",
-		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["language","name","mealType","minutes","ingredients","steps"],"properties":{
+		Description: "Show the user one recipe card they can log or save. Use only food ids from search_foods; the app computes the nutrition. Give onHand only when the user listed foods they have; otherwise an empty array.",
+		Parameters: json.RawMessage(`{"type":"object","additionalProperties":false,"required":["language","name","mealType","minutes","ingredients","steps","onHand"],"properties":{
 			"language":{"type":"string","description":"the language of the user's latest message, e.g. English, Romanian"},
 			"name":{"type":"string"},
 			"mealType":{"type":"string","enum":["breakfast","lunch","dinner","snack"]},
 			"minutes":{"type":"integer","description":"total time to make it"},
 			"ingredients":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["foodId","grams"],"properties":{
 				"foodId":{"type":"integer"},"grams":{"type":"number"}}}},
-			"steps":{"type":"array","items":{"type":"string"}}}}`),
+			"steps":{"type":"array","items":{"type":"string"}},
+			"onHand":{"type":"array","description":"the foods the user said they have, each named in the user's own words without amounts (eggs, not 3 eggs), with the id of the card food that uses it; an empty array when they listed none","items":{"type":"object","additionalProperties":false,"required":["item","foodId"],"properties":{
+				"item":{"type":"string"},"foodId":{"type":"integer"}}}}}}`),
 	},
 }
 
@@ -50,6 +53,9 @@ const foodSearchLimit = 8
 type coachTurn struct {
 	s      *server
 	userID uint
+	// question is the user's latest message, trimmed: a fridge recipe's
+	// onHand foods must be in it (US-17).
+	question string
 	// Today's calorie target and what is left of it; a zero target (no
 	// profile yet) turns the size check off.
 	kcalTarget, kcalLeft float64
@@ -91,7 +97,9 @@ func (t *coachTurn) run(ctx context.Context, call coach.ToolCall) string {
 	case "show_recipe":
 		before := t.recipe
 		out = t.showRecipe(call.Function.Arguments)
-		if t.recipe == nil { // without this nudge the model often gives up and answers without a card
+		// Without this nudge the model often gives up and answers without a
+		// card; with too few foods it should ask for more instead.
+		if t.recipe == nil && out != errTooLittleOnHand {
 			out += " Fix it and call show_recipe again."
 		}
 		s.OK = before == nil && t.recipe != nil
@@ -133,7 +141,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) (string, int) 
 	foods, processed := pickFoods(foods, in.Query)
 	if len(foods) == 0 {
 		// Without the hint the model kept trying "vegetables", "mixed vegetables"... until it ran out of rounds.
-		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white.", in.Query), 0
+		return fmt.Sprintf("No foods found for %q. Search one specific food in one or two words, e.g. broccoli, carrot, rice white. If a second search for a food finds nothing, it is not in the catalog: do without it and say so.", in.Query), 0
 	}
 	if t.found == nil {
 		t.found = map[uint]models.Food{}
@@ -215,6 +223,27 @@ const (
 	maxRecipeItems   = 15
 )
 
+// Fridge recipes (US-17): the card may add these staples to what the user has.
+const maxOnHandItem = 40 // characters of one onHand item
+
+var pantryStapleWords = []string{"salt", "oil", "water", "vinegar", "spices"}
+
+// errTooLittleOnHand gets no retry nudge: the model should ask for more foods.
+const errTooLittleOnHand = "Error: the card needs at least one food the user has besides pantry staples. If they have too little for a meal, call no tool and name one to three foods to add."
+
+// isPantryStaple reports whether a food is a staple: a staple word is a whole
+// word of the name's first comma-separated part, so "Oil, olive" and "Extra
+// Virgin Olive Oil" are, "Tuna, canned in oil" and "Watermelon" are not.
+func isPantryStaple(name string) bool {
+	head, _, _ := strings.Cut(strings.ToLower(name), ",")
+	for _, w := range strings.FieldsFunc(head, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		if slices.Contains(pantryStapleWords, w) {
+			return true
+		}
+	}
+	return false
+}
+
 func (t *coachTurn) showRecipe(args string) string {
 	if t.recipe != nil {
 		return "Error: only one recipe per answer, and one is already shown."
@@ -228,7 +257,8 @@ func (t *coachTurn) showRecipe(args string) string {
 			FoodID uint    `json:"foodId"`
 			Grams  float64 `json:"grams"`
 		} `json:"ingredients"`
-		Steps []string `json:"steps"`
+		Steps  []string     `json:"steps"`
+		OnHand []onHandItem `json:"onHand"`
 	}
 	if err := json.Unmarshal([]byte(args), &in); err != nil {
 		return "Error: arguments do not match show_recipe."
@@ -268,6 +298,11 @@ func (t *coachTurn) showRecipe(args string) string {
 		total.add(nutrition.Scale(food.Nutrition, item.Grams))
 	}
 	recipe.Total = models.NutritionSnapshot(total.rounded())
+	if len(in.OnHand) > 0 {
+		if msg := t.checkOnHand(&recipe, in.OnHand, listed); msg != "" {
+			return msg
+		}
+	}
 	if limit := t.kcalLimit(recipe.MealType); limit > 0 && recipe.Total.CaloriesKcal > limit {
 		return fmt.Sprintf("Error: this recipe is %.0f kcal; keep a %s under %.0f kcal (its usual size, and what is left today).",
 			recipe.Total.CaloriesKcal, recipe.MealType, limit)
@@ -276,8 +311,78 @@ func (t *coachTurn) showRecipe(args string) string {
 	// The model writes its text after this, so it quotes our numbers, not its
 	// own guess. Told "reply in the language of the user's message" here, it
 	// answered English questions in Dutch; the language it named itself holds.
-	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein. Reply in %s.",
-		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, language)
+	uses := ""
+	if len(recipe.OnHand) > 0 {
+		uses = fmt.Sprintf("It uses the user's %s; if they listed other foods, name in a few words the ones left out. ", strings.Join(recipe.OnHand, ", "))
+	}
+	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein. %sReply in %s.",
+		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, uses, language)
+}
+
+// amountWords lead an amount the card's "Uses what you have" need not repeat.
+var amountWords = []string{"a", "an", "some", "few", "couple", "of", "half", "handful", "bunch", "piece", "pieces", "can", "cans"}
+
+// withoutAmount trims an onHand item and drops a leading amount: "3 eggs" and
+// "some potatoes" become "eggs" and "potatoes". The model is asked to leave
+// amounts out but does not always. An item that is only an amount is kept.
+func withoutAmount(item string) string {
+	item = strings.TrimSpace(item)
+	rest := item
+	for {
+		word, after, _ := strings.Cut(rest, " ")
+		if after == "" || !(strings.ContainsFunc(word, unicode.IsDigit) || slices.Contains(amountWords, strings.ToLower(word))) {
+			break
+		}
+		rest = strings.TrimSpace(after)
+	}
+	return rest
+}
+
+// onHandItem is one food the user said they have, and the card food that uses it.
+type onHandItem struct {
+	Item   string `json:"item"`
+	FoodID uint   `json:"foodId"`
+}
+
+// checkOnHand holds a fridge recipe (US-17) to the foods the user listed in
+// their question, plus pantry staples. On success it fills recipe.OnHand and
+// marks the staples; otherwise it returns the error for the model.
+func (t *coachTurn) checkOnHand(recipe *models.Recipe, onHand []onHandItem, listed map[uint]bool) string {
+	if len(onHand) > maxRecipeItems {
+		return fmt.Sprintf("Error: give at most %d onHand foods.", maxRecipeItems)
+	}
+	covered := map[uint]bool{}
+	for _, e := range onHand {
+		item := withoutAmount(e.Item)
+		switch {
+		case item == "" || utf8.RuneCountInString(item) > maxOnHandItem:
+			return fmt.Sprintf("Error: each onHand item must be 1-%d characters.", maxOnHandItem)
+		case slices.ContainsFunc(recipe.OnHand, func(s string) bool { return strings.EqualFold(s, item) }):
+			return fmt.Sprintf("Error: %q is in onHand twice.", item)
+		case !nameMatches(t.question, item):
+			return fmt.Sprintf("Error: %q is not in the user's message; in onHand give only foods the user said they have, in their own words.", item)
+		case !listed[e.FoodID]:
+			return fmt.Sprintf("Error: onHand food %d is not on the card; give the id of the card food that uses %q.", e.FoodID, item)
+		}
+		covered[e.FoodID] = true
+		recipe.OnHand = append(recipe.OnHand, item)
+	}
+	hasFood := false // one the user has, besides staples
+	for i, in := range recipe.Ingredients {
+		staple := isPantryStaple(in.Name)
+		switch {
+		case covered[in.FoodID]:
+			hasFood = hasFood || !staple
+		case !staple:
+			return fmt.Sprintf("Error: food %d (%s) is not one the user has; use only the foods they listed, plus salt, spices, oil, water or vinegar.", in.FoodID, in.Name)
+		default:
+			recipe.Ingredients[i].Pantry = true
+		}
+	}
+	if !hasFood {
+		return errTooLittleOnHand
+	}
+	return ""
 }
 
 // Usual meal sizes, as shares of the daily calorie target. The day context

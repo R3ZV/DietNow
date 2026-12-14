@@ -100,6 +100,10 @@ func TestRunStopsAfterMaxRounds(t *testing.T) {
 	if m.tools[coach.MaxRounds-1] != nil {
 		t.Fatal("the last round must offer no tools, so the model has to answer")
 	}
+	last := m.sent[coach.MaxRounds-1]
+	if note := last[len(last)-1]; note.Role != "system" || note.Content != coach.LastRoundNote {
+		t.Fatalf("the last round must tell the model to answer in text: %+v", note)
+	}
 }
 
 func TestRunReturnsModelErrors(t *testing.T) {

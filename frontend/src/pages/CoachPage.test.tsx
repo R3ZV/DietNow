@@ -140,7 +140,7 @@ describe('Coach screen (US-14, issue #75)', () => {
     mockCoach([], () => streamed(['Here you go.'], { recipe, savedAt: null }));
     renderPage('/chat', <CoachPage />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Recipe from my fridge' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'High-protein breakfast' }));
 
     expect(await screen.findByRole('article', { name: 'Oat and chicken bowl' })).toBeInTheDocument();
     expect(screen.getByText('Here you go.')).toBeInTheDocument();
@@ -152,7 +152,7 @@ describe('Coach screen (US-14, issue #75)', () => {
     mockCoach([], () => new Response(new ReadableStream({ start: (c) => { server = c; } }),
       { status: 200, headers: { 'Content-Type': 'text/event-stream' } }));
     renderPage('/chat', <CoachPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Recipe from my fridge' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'High-protein breakfast' }));
 
     send(['tool', { id: 'c1', name: 'search_foods', input: 'chicken breast', done: false, ok: false }]);
     const search = await screen.findByRole('listitem');
@@ -174,6 +174,43 @@ describe('Coach screen (US-14, issue #75)', () => {
     expect(summary.closest('details')).not.toHaveAttribute('open'); // folded once the answer is in
     expect(screen.getAllByRole('listitem')[1]).toHaveTextContent('Recipe card Lemon chicken 572 kcal');
     expect(screen.getByText('A light dinner.')).toBeInTheDocument();
+  });
+
+  it('opens the fridge form from its chip without asking (US-17)', async () => {
+    const fetchMock = mockCoach([], () => streamed(['x']));
+    renderPage('/chat', <CoachPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recipe from my fridge' }));
+
+    expect(screen.getByRole('form', { name: 'Cook from my fridge' })).toBeInTheDocument();
+    expect(posted(fetchMock)).toEqual([]);
+  });
+
+  it('asks for a recipe from the foods entered (US-17)', async () => {
+    const message = 'I have eggs, cottage cheese, spinach, and whole-wheat toast. Give me a breakfast recipe.';
+    const fridgeRecipe = {
+      name: 'Spinach cottage cheese scramble on toast', mealType: 'breakfast', minutes: 12,
+      ingredients: [{ foodId: 101, name: 'Egg, whole, raw', grams: 100 }, { foodId: 4, name: 'Extra Virgin Olive Oil', grams: 5, pantry: true }],
+      steps: ['Scramble the eggs in the oil.'],
+      total: { caloriesKcal: 187.2, proteinG: 12.6, carbsG: 0.7, fatG: 14.5 },
+      onHand: ['eggs', 'cottage cheese', 'spinach', 'whole-wheat toast'],
+    };
+    const fetchMock = mockCoach([], () => streamed(['A protein-rich breakfast.'], { recipe: fridgeRecipe, savedAt: null }));
+    renderPage('/chat', <CoachPage />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Recipe from my fridge' }));
+    const food = screen.getByRole('textbox', { name: 'Food you have' });
+    for (const text of ['eggs, cottage cheese', 'spinach', 'whole-wheat toast']) {
+      fireEvent.change(food, { target: { value: text } });
+      fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    }
+    fireEvent.change(screen.getByRole('combobox', { name: 'Meal' }), { target: { value: 'breakfast' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Get a recipe' }));
+
+    const card = await screen.findByRole('article', { name: fridgeRecipe.name });
+    expect(card).toHaveTextContent('Uses what you have: eggs, cottage cheese, spinach, whole-wheat toast');
+    expect(posted(fetchMock)).toEqual([{ message }]);
+    expect(screen.queryByRole('form', { name: 'Cook from my fridge' })).not.toBeInTheDocument();
   });
 
   it('does not send an empty question', async () => {

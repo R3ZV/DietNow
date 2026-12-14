@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage, type Step } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
+import { FridgePrompt } from '../components/FridgePrompt';
 import { amountOf, getHealthspan, type HealthMetric, type Healthspan } from '../api/healthspan';
 import { RecipeCard } from '../components/RecipeCard';
 import { ToolSteps } from '../components/ToolSteps';
@@ -10,9 +11,12 @@ import './CoachPage.css';
 /** A message not saved yet: the question just sent, or the answer streaming in. */
 const unsaved = (role: ChatMessage['role'], content: string): ChatMessage => ({ id: 0, role, content, createdAt: '' });
 
-/** The quick prompts under the chat (mock section 6): label shown, prompt sent. */
+/**
+ * The quick prompts under the chat (mock section 6): label shown, prompt sent.
+ * The fridge chip sends nothing: it opens a form for the foods the user has (US-17).
+ */
 const quickPrompts = [
-  ['Recipe from my fridge', 'Help me cook a recipe from what I have in my fridge.'],
+  ['Recipe from my fridge', null],
   ['High-protein breakfast', 'Suggest a high-protein breakfast that fits my day.'],
 ] as const;
 
@@ -93,6 +97,7 @@ export function CoachPage() {
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fridgeOpen, setFridgeOpen] = useState(false);
   const [gap, setGap] = useState<Healthspan | null>(null);
   const [gapPending, setGapPending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -222,9 +227,25 @@ export function CoachPage() {
 
       {error && <p role="alert" className="status-error">{error}</p>}
 
+      {fridgeOpen && (
+        <FridgePrompt
+          disabled={pending}
+          onSend={(message) => {
+            setFridgeOpen(false);
+            void send(message);
+          }}
+          onClose={() => setFridgeOpen(false)}
+        />
+      )}
+
       <div className="quick-prompts">
         {quickPrompts.map(([label, prompt]) => (
-          <button key={label} type="button" disabled={pending} onClick={() => void send(prompt)}>
+          <button
+            key={label}
+            type="button"
+            disabled={pending}
+            onClick={() => (prompt ? void send(prompt) : setFridgeOpen((open) => !open))}
+          >
             {label}
           </button>
         ))}
