@@ -138,7 +138,7 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// A step that cannot be sent is dropped: a gone client fails the next text.
-	turn := &coachTurn{s: s, userID: user.ID, onStep: func(st step) { _ = send("tool", st) }}
+	turn := &coachTurn{s: s, userID: user.ID, question: question, onStep: func(st step) { _ = send("tool", st) }}
 	if day.Remaining != nil {
 		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
 	}

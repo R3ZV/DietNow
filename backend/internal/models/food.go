@@ -26,6 +26,7 @@ type Micros struct {
 	SugarG      float64 `json:"sugarG"`
 	SodiumMG    float64 `json:"sodiumMg"`
 	PotassiumMG float64 `json:"potassiumMg"`
+	MagnesiumMG float64 `json:"magnesiumMg"`
 	CalciumMG   float64 `json:"calciumMg"`
 	IronMG      float64 `json:"ironMg"`
 	VitaminAUG  float64 `json:"vitaminAUg"`
@@ -54,6 +55,8 @@ type Food struct {
 	FDCID *int64 `gorm:"uniqueIndex" json:"fdcId,omitempty"`
 	// Original nutrient entries preserve units and missing-vs-zero information.
 	USDANutrients datatypes.JSON `gorm:"type:jsonb" json:"-"`
+	// USDA food category (e.g. "Legumes and Legume Products"); empty for seeded and private foods.
+	FoodCategory string `gorm:"size:100;not null;default:''" json:"foodCategory,omitempty"`
 
 	// NULL => global/shared food. Pointer so the zero value is a real SQL NULL.
 	OwnerUserID *uint `gorm:"index" json:"ownerUserId,omitempty"`

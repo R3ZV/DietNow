@@ -33,6 +33,27 @@ describe('Recipe card (US-16, issue #79)', () => {
     expect(details).not.toHaveAttribute('open');
     expect(within(card).getByText('Rolled Oats, 80 g')).toBeInTheDocument();
     expect(within(card).getByText('Slice the chicken on top.')).toBeInTheDocument();
+    expect(card).not.toHaveTextContent('Uses what you have');
+  });
+
+  it('shows which of the user\'s foods a fridge recipe uses, and its pantry staples (US-17)', () => {
+    const fridge: Recipe = {
+      name: 'Spinach cottage cheese scramble on toast', mealType: 'breakfast', minutes: 12,
+      ingredients: [
+        { foodId: 101, name: 'Egg, whole, raw', grams: 100 },
+        { foodId: 4, name: 'Extra Virgin Olive Oil', grams: 5, pantry: true },
+      ],
+      steps: ['Scramble the eggs in the oil.'],
+      total: { caloriesKcal: 187.2, proteinG: 12.6, carbsG: 0.7, fatG: 14.5 },
+      onHand: ['eggs', 'cottage cheese', 'spinach', 'whole-wheat toast'],
+    };
+    render(<RecipeCard id={2} recipe={fridge} saved={false} />);
+
+    const card = screen.getByRole('article', { name: fridge.name });
+    const uses = within(card).getByText('Uses what you have: eggs, cottage cheese, spinach, whole-wheat toast');
+    expect(uses.closest('details')).toBeNull(); // seen without opening the details
+    expect(within(card).getByText('Extra Virgin Olive Oil, 5 g · pantry staple')).toBeInTheDocument();
+    expect(within(card).getByText('Egg, whole, raw, 100 g')).toBeInTheDocument();
   });
 
   it('adds the recipe to today and confirms it', async () => {

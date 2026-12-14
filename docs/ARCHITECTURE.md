@@ -122,13 +122,14 @@ reported as `404`.
 | `GET /api/auth/me` | – | `200 {user, expiresAt}` | US-19 |
 | `PUT /api/profile` | `{gender, birthDate, heightCm, currentWeightKg, activityLevel, goal, targetWeightKg?, timezone?}` | `200 {profile, warnings}` — profile includes `bmr`, `tdee`, `weeklyRateKg` (fixed: +0.25 bulk, −0.5 cut), `timeframeWeeks` (derived from the weight difference; a sent value is ignored), `dailyAdjustmentKcal`, `targetCalories`, `targetProteinG/CarbsG/FatG` | US-01…06, US-20 |
 | `GET /api/profile` | – | `200 {profile, warnings: []}`, `404 profile_not_found` before onboarding | US-01…06 |
-| `GET /api/foods` | `?q=<2-100 chars>&limit=1..100` | `200 {foods}` — global + own private foods, nutrition per 100 g | US-09 |
+| `GET /api/foods` | `?q=<2-100 chars>&limit=1..100&sort=relevance\|protein\|calories&tags=high-protein,vegetarian,low-fat,low-carb&maxKcal=1..1000` | `200 {foods}` — global + own private foods, nutrition per 100 g, `foodCategory` for USDA foods. Tags AND together; `maxKcal` keeps foods strictly below it; `sort` orders within each relevance tier (protein most first, calories fewest first). Every invalid parameter is reported in one `400 validation_failed` | US-09, #62 |
 | `POST /api/meals` | `{date, mealType, foodId, grams}` (`0 < grams ≤ 2000`) | `201` entry with scaled, frozen `nutrition` | US-10 |
 | `GET /api/meals` | `?date=YYYY-MM-DD` | `200 {date, entries}` | US-08 |
 | `DELETE /api/meals/{id}` | – | `204` | US-10 |
 | `GET /api/daily-summary` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, targets, consumed, remaining, meals[4]}`; `targets`/`remaining` are `null` before onboarding, `remaining` goes negative when over budget | US-08, US-11 |
 | `PUT /api/weights/{date}` | `{weightKg}` (30–300 kg, at most one decimal) | `204`; replaces the caller's weigh-in for that day, exposed as `weightKg` in the daily summary | US-12 |
 | `GET /api/weights` | `?from=&to=` | `200 {entries}` | US-12 |
+| `GET /api/healthspan` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, foodsLogged, defaultDashboard, metrics, gaps, compliance, week}`; per-day consumed vs target for the health-span nutrients, gaps sorted by shortfall, and 7-day averages whose `note` flags nutrients low or high this week | US-21 |
 
 **Calorie engine** (`backend/internal/nutrition`): Mifflin-St Jeor BMR, TDEE
 multipliers 1.2 / 1.375 / 1.55 / 1.725 / 1.9, a bulk surplus of 5600 kcal per kg
@@ -138,6 +139,22 @@ protein 2.0 g/kg + fat 1.0 g/kg with the rest as carbohydrates. A pace faster
 than 0.5 kg/week (bulk) or 1 kg/week (cut) is saved but returned as a warning.
 Inputs are bounded: age 13–100, height 100–250 cm, weight 30–300 kg, 1–104
 weeks.
+
+**Longevity food scores** (`backend/internal/foodscore`): every food gets a
+0–100 longevity score with a breakdown whose points add up to the score, reason
+tags, a science note and, for curated foods, a comparison food. A curated list
+of 42 foods lives in Go (`catalog.go`) and is matched by USDA FDC id, or, for
+global foods without one, by normalized name alias; private foods are never
+curated. Any other food gets a deterministic estimate from its per-100 g
+nutrients: a baseline of 50, plus fiber, protein density, omega-3 and
+vitamins/minerals, minus sugar, sodium and an energy-dense penalty (range
+10–95). Tiers: green ≥ 70, yellow 40–69, red < 40. A meal's score weighs each
+item by E^0.25, where E is its energy in kcal (grams when the food has no energy
+value): dampened calorie weighting, so a large portion counts more without
+drowning out a small, potent one such as olive oil. Endpoints (authenticated):
+`GET /api/foods/{id}/score` (full breakdown), `GET /api/food-scores?ids=…`
+(compact, up to 100 ids, for badges) and `POST /api/meal-scores` (1–30 items of
+`{foodId, grams}`, returning each item's share and contribution).
 
 ## Configuration conventions
 

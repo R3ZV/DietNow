@@ -1,0 +1,14 @@
+/* Longevity score badges (0–100), from design/mockups/styles.css. */
+.score-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 42px;
+  padding: 0.25rem 0.4rem;
+  border-radius: 10px;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+.score-badge.good { background: var(--accent-soft); color: var(--accent); }
+.score-badge.mid { background: rgba(232, 177, 63, 0.15); color: var(--fat); }
+.score-badge.bad { background: rgba(229, 72, 77, 0.16); color: var(--danger); }
+button.score-badge { border: 0; cursor: pointer; font: inherit; font-weight: 800; }

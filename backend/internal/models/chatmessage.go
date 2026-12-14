@@ -37,6 +37,9 @@ type Recipe struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Steps       []string           `json:"steps"`
 	Total       NutritionSnapshot  `json:"total"`
+	// OnHand (US-17) is the user's own foods the recipe uses, in their words,
+	// in the model's order; empty for an ordinary recipe.
+	OnHand []string `json:"onHand,omitempty"`
 }
 
 // RecipeIngredient is a portion of one catalog food.
@@ -44,4 +47,7 @@ type RecipeIngredient struct {
 	FoodID uint    `json:"foodId"`
 	Name   string  `json:"name"`
 	Grams  float64 `json:"grams"`
+	// Pantry marks a staple added to a fridge recipe; only set when the
+	// recipe has OnHand.
+	Pantry bool `json:"pantry,omitempty"`
 }

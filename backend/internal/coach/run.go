@@ -10,9 +10,13 @@ import (
 // takes three; the rest leaves room for a search that has to be retried.
 const MaxRounds = 6
 
+// LastRoundNote is added before the last round, which offers no tools.
+const LastRoundNote = "No more tool calls are possible. Answer the user now in plain text with what you have; do not write a tool call."
+
 // Run is the agent loop (the "harness"). It streams the model's reply; while
 // the model asks for tools, it runs each one with exec, appends the results
-// and asks again. The last round offers no tools, so the model must answer.
+// and asks again. The last round offers no tools, so the model must answer;
+// it is told so, or it may write a tool call out as text.
 // It returns all text the model wrote, exactly as streamed to onDelta.
 //
 // exec never fails: a bad call returns an error message as its result, so
@@ -23,6 +27,7 @@ func Run(ctx context.Context, m Model, msgs []Message, tools []Tool, exec func(c
 	for round := 1; ; round++ {
 		if round == MaxRounds {
 			tools = nil
+			msgs = append(msgs, Message{Role: "system", Content: LastRoundNote})
 		}
 		streamed := false
 		reply, err := m.Stream(ctx, msgs, tools, func(s string) error { streamed = true; return onDelta(s) })

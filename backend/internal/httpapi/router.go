@@ -125,6 +125,9 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("GET /api/weights", s.listWeights, true)
 	route("PUT /api/weights/{date}", s.putWeight, true)
 
+	// Health-span gap analysis (US-21).
+	route("GET /api/healthspan", s.healthspan, true)
+
 	// Coach chat (US-14) and its recipe cards (US-16).
 	route("GET /api/coach/messages", s.listCoachMessages, true)
 	route("POST /api/coach/messages", s.askCoach, true)
@@ -133,6 +136,11 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("PUT /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("GET /api/coach/saved", s.listSavedRecipes, true)
+
+	// Longevity food scores (#59).
+	route("GET /api/foods/{id}/score", s.foodScore, true)
+	route("GET /api/food-scores", s.foodScores, true)
+	route("POST /api/meal-scores", s.mealScore, true)
 }
 
 type healthResponse struct {
