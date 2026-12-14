@@ -272,3 +272,30 @@ func TestDeduceGoal(t *testing.T) {
 		}
 	}
 }
+
+func TestDietPresets(t *testing.T) {
+	for _, tc := range []struct {
+		diet                         string
+		proteinPct, carbsPct, fatPct float64
+	}{
+		{"high-protein", 35, 40, 25},
+		{"balanced", 25, 45, 30},
+		{"vegetarian", 25, 45, 30},
+		{"low-carb", 30, 20, 50},
+	} {
+		t.Run(tc.diet, func(t *testing.T) {
+			in := maleBulk()
+			in.DietPreference = tc.diet
+			got, err := Calculate(in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			pct := got.TargetCalories / 100
+			if math.Abs(got.TargetProteinG-pct*tc.proteinPct/4) > .051 ||
+				math.Abs(got.TargetCarbsG-pct*tc.carbsPct/4) > .051 ||
+				math.Abs(got.TargetFatG-pct*tc.fatPct/9) > .051 {
+				t.Errorf("wrong macro split for %s: %+v", tc.diet, got)
+			}
+		})
+	}
+}

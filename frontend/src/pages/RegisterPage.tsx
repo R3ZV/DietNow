@@ -9,7 +9,6 @@ export function RegisterPage() {
   return (
     <AuthForm
       submitLabel="Create account"
-      successPath="/profile"
       passwordAutoComplete="new-password"
       validate={checkPasswordLength}
       submit={register}

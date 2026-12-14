@@ -95,8 +95,17 @@ func ActivityMultiplier(a models.ActivityLevel) (float64, bool) {
 	return m, ok
 }
 
+// Calorie fractions in protein/carbohydrate/fat order. Vegetarian uses the balanced split.
+var dietSplits = map[string][3]float64{
+	"high-protein": {0.35, 0.40, 0.25},
+	"balanced":     {0.25, 0.45, 0.30},
+	"vegetarian":   {0.25, 0.45, 0.30},
+	"low-carb":     {0.30, 0.20, 0.50},
+}
+
 // Input is the biometric intake plus goal configuration.
 type Input struct {
+	DietPreference  string
 	Gender          models.Gender
 	Age             int
 	HeightCM        float64
@@ -115,6 +124,9 @@ func (f FieldErrors) Error() string { return fmt.Sprintf("invalid fields: %v", m
 // It returns nil or a FieldErrors keyed by the API's JSON field names.
 func (in Input) Validate() error {
 	errs := FieldErrors{}
+	if _, ok := dietSplits[in.DietPreference]; in.DietPreference != "" && !ok {
+		errs["dietPreference"] = "choose a supported diet preference"
+	}
 	if in.Gender != models.GenderMale && in.Gender != models.GenderFemale {
 		errs["gender"] = "must be male or female"
 	}
@@ -211,7 +223,14 @@ func Calculate(in Input) (Targets, error) {
 			"Your daily target was raised to the %.0f kcal safety minimum.", floor))
 	}
 
-	t.TargetProteinG, t.TargetCarbsG, t.TargetFatG = MacroSplit(t.TargetCalories, in.CurrentWeightKG)
+	if split, ok := dietSplits[in.DietPreference]; ok {
+		t.TargetProteinG = round(t.TargetCalories*split[0]/KcalPerGProt, 1)
+		t.TargetCarbsG = round(t.TargetCalories*split[1]/KcalPerGCarb, 1)
+		t.TargetFatG = round(t.TargetCalories*split[2]/KcalPerGFat, 1)
+	} else {
+		// Profiles created before diet presets retain their weight-based targets.
+		t.TargetProteinG, t.TargetCarbsG, t.TargetFatG = MacroSplit(t.TargetCalories, in.CurrentWeightKG)
+	}
 	return t, nil
 }
 

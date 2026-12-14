@@ -19,17 +19,17 @@ describe('register page (US-19 scenario 1)', () => {
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/register', expect.anything());
   });
 
-  it('creates the account with credentials alone and opens profile setup', async () => {
+  it('creates the account with credentials alone and starts the questionnaire', async () => {
     const fetchMock = mockFetch(201, {
       user: { id: 1, email: 'ana@example.com', displayName: '' },
-      expiresAt: '2026-11-23T18:00:00Z',
+      needsOnboarding: true, expiresAt: '2026-11-23T18:00:00Z',
     });
     renderPage('/register', <RegisterPage />);
 
     expect(screen.queryByLabelText(/weight/i)).not.toBeInTheDocument();
     submitRegistration('ana@example.com', 'secret123');
 
-    expect(await screen.findByTestId('current-path')).toHaveTextContent('/profile');
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/onboarding');
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({
       body: JSON.stringify({ email: 'ana@example.com', password: 'secret123' }),
     }));

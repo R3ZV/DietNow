@@ -7,7 +7,6 @@ import { errorMessage } from '../api/client';
 
 interface AuthFormProps {
   submitLabel: string;
-  successPath: string;
   /** Tells password managers whether to suggest a new password or fill the saved one. */
   passwordAutoComplete: 'new-password' | 'current-password';
   /** Returns a message to show instead of submitting, or null when the input is acceptable. */
@@ -19,7 +18,7 @@ interface AuthFormProps {
 /**
  * Email + password form shared by the login and registration pages (US-19).
  */
-export function AuthForm({ submitLabel, successPath, passwordAutoComplete, validate, submit }: AuthFormProps) {
+export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }: AuthFormProps) {
   const { session, setSession } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -43,7 +42,7 @@ export function AuthForm({ submitLabel, successPath, passwordAutoComplete, valid
     }
   }
 
-  if (session) return <Navigate to={pending ? successPath : '/tracker'} replace />;
+  if (session) return <Navigate to={session.needsOnboarding ? '/onboarding' : '/tracker'} replace />;
 
   return (
     <main className="auth-screen">

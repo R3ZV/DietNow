@@ -1,4 +1,4 @@
-/** Profile form pieces shared by onboarding (ProfilePage) and Settings (US-20). */
+/** Profile form pieces shared by onboarding and Settings (US-20). */
 
 export type Goal = 'bulk' | 'cut' | 'maintain';
 
@@ -6,8 +6,16 @@ export type Goal = 'bulk' | 'cut' | 'maintain';
 export interface Profile {
   gender: string; birthDate: string; heightCm: number; currentWeightKg: number; activityLevel: string;
   goal: Goal; targetWeightKg: number; timeframeWeeks: number; timezone: string;
+  dietPreference?: string;
   weeklyRateKg: number; tdee?: number; dailyAdjustmentKcal?: number; targetCalories?: number;
 }
+
+export const dietPresets = [
+  ['high-protein', 'High-protein', '35% protein · 40% carbs · 25% fat'],
+  ['balanced', 'Balanced', '25% protein · 45% carbs · 30% fat'],
+  ['vegetarian', 'Vegetarian', 'Protein from dairy, eggs, legumes'],
+  ['low-carb', 'Low-carb', '30% protein · 20% carbs · 50% fat'],
+];
 
 export const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
 export const goalLabels: Record<Goal, string> = { bulk: 'Bulk', cut: 'Cut', maintain: 'Maintain' };

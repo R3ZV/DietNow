@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, errorMessage } from '../api/client';
 import { getDailySummary, type DailySummary, type MealType } from '../api/tracker';
 import { useAuth } from '../auth/context';
@@ -30,6 +30,8 @@ const mealLabels: Record<MealType, string> = {
  */
 export function TodayPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const planWarnings: string[] = state?.planWarnings ?? [];
   const { session } = useAuth();
   // Unset until the user navigates; the backend then shows today in the user's time zone.
   const [date, setDate] = useState<string>();
@@ -97,22 +99,19 @@ export function TodayPage() {
       </header>
       {error && <p role="alert" className="status-error">{error}</p>}
 
+      {isToday && planWarnings.map(warning => <p role="status" key={warning}>{warning}</p>)}
       <section className="cal-hero" aria-label="Calories" aria-live="polite">
         <div className="cal-big">
           {kcal(consumed.caloriesKcal)}
           {targets && <span> / {kcal(targets.caloriesKcal)}</span>}
         </div>
         <div className="cal-label">calories</div>
-        {remaining ? (
+        {remaining && (
           remaining.caloriesKcal >= 0 ? (
             <div className="cal-sub">{kcal(remaining.caloriesKcal)} remaining</div>
           ) : (
             <div className="cal-sub over">{kcal(-remaining.caloriesKcal)} over</div>
           )
-        ) : (
-          <p className="muted">
-            <Link to="/profile">Complete your profile</Link> to see your daily budget.
-          </p>
         )}
       </section>
 

@@ -6,7 +6,6 @@ export function LoginPage() {
   return (
     <AuthForm
       submitLabel="Log in"
-      successPath="/tracker"
       passwordAutoComplete="current-password"
       submit={login}
     />

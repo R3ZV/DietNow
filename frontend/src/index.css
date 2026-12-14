@@ -94,7 +94,7 @@ a.card:hover { border-color: var(--accent); }
   border-radius: 8px;
 }
 .app-main button { cursor: pointer; }
-.form button, .app-main .intake button { background: var(--accent); color: #0a1c10; }
+.form button { background: var(--accent); color: #0a1c10; }
 .app-main button:disabled { opacity: .6; cursor: default; }
 .status-ok { color: var(--accent); }
 .status-error { color: var(--danger); }

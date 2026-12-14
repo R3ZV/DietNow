@@ -5,6 +5,7 @@ import { CoachPage } from './pages/CoachPage';
 import { FavoritesPage } from './pages/FavoritesPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TodayPage } from './pages/TodayPage';
+import { OnboardingPage } from './pages/OnboardingPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
     path: '/',
     element: <AuthProvider><Outlet /></AuthProvider>,
     children: [
+      { path: 'onboarding', element: <OnboardingPage /> },
       { path: 'register', element: <RegisterPage /> },
       { path: 'login', element: <LoginPage /> },
       {
