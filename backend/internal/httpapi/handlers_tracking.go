@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -16,25 +18,31 @@ import (
 	"github.com/dietnow/backend/internal/repository"
 )
 
-// GET /api/foods?q=chicken&limit=20 — global foods plus the caller's private
-// ones, nutrition per 100 g (US-09).
+// GET /api/foods?q=chicken&limit=20&sort=protein&tags=vegetarian&maxKcal=200 —
+// global foods plus the caller's private ones, nutrition per 100 g (US-09),
+// optionally filtered and sorted (#62).
 func (s *server) searchFoods(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	params := r.URL.Query()
+	filter, fields := parseFoodFilter(params)
+	q := strings.TrimSpace(params.Get("q"))
 	if n := utf8.RuneCountInString(q); n < 2 || n > 100 {
-		WriteValidationError(w, map[string]string{"q": "search text must be 2-100 characters"})
-		return
+		fields["q"] = "search text must be 2-100 characters"
 	}
 	limit := 25
-	if raw := r.URL.Query().Get("limit"); raw != "" {
+	if raw := params.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 || n > 100 {
-			WriteValidationError(w, map[string]string{"limit": "must be between 1 and 100"})
-			return
+			fields["limit"] = "must be between 1 and 100"
+		} else {
+			limit = n
 		}
-		limit = n
 	}
-	foods, err := s.foods.Search(r.Context(), user.ID, q, limit)
+	if len(fields) > 0 {
+		WriteValidationError(w, fields)
+		return
+	}
+	foods, err := s.foods.SearchFiltered(r.Context(), user.ID, q, limit, filter)
 	if err != nil {
 		s.internalError(w, "search foods", err)
 		return
@@ -43,6 +51,48 @@ func (s *server) searchFoods(w http.ResponseWriter, r *http.Request) {
 		foods = []models.Food{}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"foods": foods})
+}
+
+// parseFoodFilter reads the optional sort, tags and maxKcal search parameters
+// (#62). Empty values count as absent. It returns every invalid field.
+func parseFoodFilter(v url.Values) (repository.FoodFilter, map[string]string) {
+	f := repository.FoodFilter{Sort: repository.SortRelevance}
+	errs := map[string]string{}
+	switch sort := repository.FoodSort(v.Get("sort")); sort {
+	case "", repository.SortRelevance:
+	case repository.SortProtein, repository.SortCalories:
+		f.Sort = sort
+	default:
+		errs["sort"] = "must be relevance, protein or calories"
+	}
+	selected := map[repository.DietTag]bool{}
+	for _, raw := range v["tags"] {
+		if raw == "" {
+			continue
+		}
+		for _, item := range strings.Split(raw, ",") {
+			tag := repository.DietTag(strings.TrimSpace(item))
+			if !slices.Contains(repository.DietTags, tag) {
+				errs["tags"] = "must be a comma-separated list of high-protein, vegetarian, low-fat, low-carb"
+				break
+			}
+			selected[tag] = true
+		}
+	}
+	for _, tag := range repository.DietTags {
+		if selected[tag] {
+			f.Tags = append(f.Tags, tag)
+		}
+	}
+	if raw := v.Get("maxKcal"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 1000 {
+			errs["maxKcal"] = "must be a whole number between 1 and 1000"
+		} else {
+			f.MaxKcal = n
+		}
+	}
+	return f, errs
 }
 
 type createMealRequest struct {

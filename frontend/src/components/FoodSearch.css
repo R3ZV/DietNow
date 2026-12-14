@@ -1,0 +1,12 @@
+/* Food search Filters button (#62); scoped to beat `.form button`. */
+.app-main .form .filter-btn {
+  justify-self: start;
+  min-height: 2.5rem;
+  padding: 0 .9rem;
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.app-main .form .filter-btn.has-filters { border-color: var(--accent); background: var(--accent-soft); }
+.filter-btn svg { display: block; }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage, type Step } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
 import { FridgePrompt } from '../components/FridgePrompt';
+import { amountOf, getHealthspan, type HealthMetric, type Healthspan } from '../api/healthspan';
 import { RecipeCard } from '../components/RecipeCard';
 import { ToolSteps } from '../components/ToolSteps';
 import './CoachPage.css';
@@ -17,8 +18,10 @@ const unsaved = (role: ChatMessage['role'], content: string): ChatMessage => ({ 
 const quickPrompts = [
   ['Recipe from my fridge', null],
   ['High-protein breakfast', 'Suggest a high-protein breakfast that fits my day.'],
-  ['What am I missing?', 'What is my eating missing today?'],
 ] as const;
+
+/** The health-span prompt (US-21): not a chat question, it reads today's gap analysis. */
+const GAP_PROMPT = '📊 What am I missing?';
 
 /** Same limit as the backend (coach.MaxMessageChars). */
 const MAX_CHARS = 1000;
@@ -32,12 +35,61 @@ const withoutBold = (text: string) => text.replace(/\*\*/g, '');
 const withStep = (steps: Step[] = [], step: Step) =>
   steps.some((s) => s.id === step.id) ? steps.map((s) => (s.id === step.id ? step : s)) : [...steps, step];
 
+/** Joins labels the way a sentence would: "a", "a and b", "a, b and c". */
+const list = (labels: string[]) =>
+  labels.length <= 1 ? labels.join('') : `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}`;
+
+/**
+ * The health-span gap analysis (US-21): what today's logged foods are missing
+ * according to longevity research, with example foods for each gap.
+ */
+export function GapAnalysis({ report }: { report: Healthspan }) {
+  const byKey = new Map(report.metrics.map((metric) => [metric.key, metric]));
+  const gaps = report.gaps.map((key) => byKey.get(key)).filter((m): m is HealthMetric => !!m);
+  const near = report.metrics.filter((metric) => metric.status === 'near');
+  const over = report.metrics.filter((metric) => metric.status === 'high');
+  const { score, level } = report.compliance;
+
+  if (report.foodsLogged === 0) {
+    return <p>You haven't logged any food today yet. Log a meal and I'll check it against longevity research.</p>;
+  }
+
+  return (
+    <div className="gap-analysis">
+      <p>
+        Health-span compliance today: <b>{score}/100</b> ({level}).{' '}
+        {gaps.length > 0
+          ? <>You're missing <b>{list(gaps.map((metric) => metric.label))}</b>.</>
+          : <>Great job — you're covering the longevity nutrients research points to.</>}
+      </p>
+      {gaps.length > 0 && (
+        <ul aria-label="Missing nutrients">
+          {gaps.map((metric) => (
+            <li key={metric.key}>
+              <b>{metric.label}</b> <span className="gap-amount">{amountOf(metric)} · {metric.percent}%</span>
+              <small>{metric.research}</small>
+              <span className="tag">Try: {metric.foods.join(', ')}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {near.length > 0 && <p>Almost there: {list(near.map((metric) => `${metric.label} (${metric.percent}%)`))}.</p>}
+      {over.map((metric) => (
+        <p key={metric.key} className="gap-over">
+          {metric.label} is over the daily limit ({amountOf(metric)}). {metric.research}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 /**
  * The Coach tab (US-14, mock section 6): a chat with the AI nutrition assistant.
  * The conversation is loaded from the server, so it is still there after leaving
  * the tab; answers appear word by word while the model writes them, after the
  * tool calls it makes (shown live, then folded), and a suggested recipe comes
- * as a card to log or save (US-16).
+ * as a card to log or save (US-16). The 📊 prompt shows the health-span gap
+ * analysis of today's logged foods (US-21).
  */
 export function CoachPage() {
   const navigate = useNavigate();
@@ -46,13 +98,15 @@ export function CoachPage() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fridgeOpen, setFridgeOpen] = useState(false);
+  const [gap, setGap] = useState<Healthspan | null>(null);
+  const [gapPending, setGapPending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     let cancelled = false;
     getCoachMessages()
       .then(({ messages }) => {
-        if (!cancelled) setBubbles(messages);
+        if (!cancelled && Array.isArray(messages)) setBubbles(messages);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
@@ -68,7 +122,7 @@ export function CoachPage() {
   // return nothing or a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [bubbles]);
+  }, [bubbles, gap]);
 
   async function send(question: string) {
     const text = question.trim();
@@ -100,10 +154,31 @@ export function CoachPage() {
     }
   }
 
+  /** The 📊 prompt: posts the question in the chat and answers with today's gap analysis (US-21). */
+  async function askMissing() {
+    if (pending || gapPending) return;
+    setGapPending(true);
+    setError(null);
+    setBubbles((all) => [...all, unsaved('user', 'What am I missing?')]);
+    try {
+      setGap(await getHealthspan());
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        navigate('/login', { replace: true });
+        return;
+      }
+      setBubbles((all) => all.slice(0, -1)); // drop the question again
+      setError(errorMessage(err));
+    } finally {
+      setGapPending(false);
+    }
+  }
+
   async function newChat() {
     try {
       await clearCoachMessages();
       setBubbles([]);
+      setGap(null);
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) navigate('/login', { replace: true });
@@ -142,6 +217,11 @@ export function CoachPage() {
               {bubble.recipe && <RecipeCard id={bubble.id} recipe={bubble.recipe} saved={Boolean(bubble.savedAt)} />}
             </div>
           ))}
+        {gap && (
+          <div className="msg ai">
+            <GapAnalysis report={gap} />
+          </div>
+        )}
         <div ref={end} />
       </div>
 
@@ -169,6 +249,9 @@ export function CoachPage() {
             {label}
           </button>
         ))}
+        <button type="button" disabled={pending || gapPending} onClick={() => void askMissing()}>
+          {GAP_PROMPT}
+        </button>
       </div>
 
       <form className="chat-input" onSubmit={submit}>

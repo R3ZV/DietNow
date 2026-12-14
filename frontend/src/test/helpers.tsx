@@ -45,13 +45,19 @@ function CurrentPath() {
   return <p data-testid="current-path">{useLocation().pathname}</p>;
 }
 
+export const emptyHealthspan = {
+  date: '2026-11-16', foodsLogged: 0, defaultDashboard: [], metrics: [], gaps: [],
+  compliance: { score: 0, level: 'low' }, week: { from: '2026-11-10', to: '2026-11-16', daysLogged: 0, metrics: [] },
+};
+
 /** Replaces the global fetch so every request answers `status` with `body` as JSON. */
 export function mockFetch(status: number, body: unknown) {
   // A fresh Response per call: a response body can be read only once.
   const fetchMock = vi.fn(
     async (url: string) =>
       new Response(JSON.stringify(url === '/api/auth/me' ? { error: { code: 'unauthorized' } }
-        : url.startsWith('/api/weights?') ? { entries: [] } : body), {
+        : url.startsWith('/api/weights?') ? { entries: [] }
+          : url.startsWith('/api/healthspan') ? emptyHealthspan : body), {
         status: url === '/api/auth/me' ? 401 : status,
         headers: { 'Content-Type': 'application/json' },
       }),

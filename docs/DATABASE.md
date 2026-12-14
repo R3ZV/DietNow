@@ -90,6 +90,7 @@ erDiagram
         varchar brand "?"
         bigint owner_user_id FK "? NULL means global food"
         boolean is_verified
+        varchar food_category "USDA category, empty for seeded/private"
         numeric per100g_calories_kcal
         numeric per100g_protein_g
         numeric per100g_carbs_g
