@@ -52,7 +52,7 @@ export const deleteMealEntry = (id: number) => apiFetch(`/meals/${id}`, { method
 export interface WeighIn { loggedOn: string; weightKg: number }
 
 export const getWeightHistory = (from: string, to: string, signal: AbortSignal) =>
-  apiFetch<{ entries: WeighIn[]; signupWeightKg?: number | null }>(`/weights?from=${from}&to=${to}`, { signal });
+  apiFetch<{ entries: WeighIn[] }>(`/weights?from=${from}&to=${to}`, { signal });
 
 export const saveWeight = (date: string, weightKg: number) =>
   apiFetch<void>(`/weights/${date}`, {

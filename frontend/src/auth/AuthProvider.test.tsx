@@ -50,9 +50,9 @@ it.each(['/login', '/register'])('updates navigation after submitting %s despite
   fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test@dietnow.app' } });
   fireEvent.change(screen.getByLabelText(/password/i), { target: { value: 'Password123!' } });
   fireEvent.click(screen.getByRole('button', { name: path === '/login' ? 'Log in' : 'Create account' }));
-  expect(await screen.findByRole('heading', { name: 'Tracker' })).toBeInTheDocument();
+  const settings = await screen.findByRole('link', { name: 'Settings' });
   await act(async () => { resolveSession(response({}, 401)); });
-  fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
+  fireEvent.click(settings);
   expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument();
   expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument();
 });

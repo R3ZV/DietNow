@@ -10,7 +10,6 @@ import { apiFetch } from './client';
 export interface Credentials {
   email: string;
   password: string;
-  startingWeightKg?: number; // Registration only.
 }
 
 export interface AuthResponse {

@@ -37,7 +37,7 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
   // Also fetch the 4 weeks before the viewed day for the change/rate stats.
   const fetchStart = [weekStart, start, offset(day, -28)].reduce((a, b) => (a < b ? a : b));
   const from = fetchStart < accountCreatedOn ? accountCreatedOn : fetchStart;
-  const [data, setData] = useState<{ entries: WeighIn[]; baseline?: number; goal?: WeightGoal }>();
+  const [data, setData] = useState<{ entries: WeighIn[]; goal?: WeightGoal }>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -47,7 +47,7 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
       if (error instanceof ApiError && error.status === 404) return undefined;
       throw error;
     })]).then(([history, profile]) => {
-      if (!signal.aborted) setData({ entries: history.entries, baseline: history.signupWeightKg ?? profile?.profile?.startingWeightKg, goal: profile?.profile });
+      if (!signal.aborted) setData({ entries: history.entries, goal: profile?.profile });
     }).catch(() => { if (!signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [from, end, attempt]);
@@ -56,7 +56,7 @@ function WeightWindow({ start, end, day, today, accountCreatedOn }: { start: str
   if (!data) return <p>Loading weight history…</p>;
   const entries = data.entries.filter(e => e.loggedOn >= start && e.loggedOn <= end);
 
-  const baseline = data.baseline;
+  const baseline = data.goal?.startingWeightKg;
   // Scenario 4: a trend needs two points; prompt for weigh-ins instead of an empty plot.
   if (entries.length < 2) return <div className="weight-progress">
     <div className="weight-range"><span>{start}</span><span>{end}</span></div>

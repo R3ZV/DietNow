@@ -140,12 +140,12 @@ it('stops at signup in a partial oldest window, including keyboard inspection an
   expect(chart).toHaveAttribute('aria-valuetext', '2026-10-12: No weigh-in');
 });
 
-it('uses the signup baseline without needing a profile or weigh-ins', async () => {
+it('shows no baseline before profile setup', async () => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/api/profile'
     ? Response.json({ error: { code: 'profile_not_found' } }, { status: 404 })
-    : Response.json({ entries: [], signupWeightKg: 75.6 })));
+    : Response.json({ entries: [] })));
   render(<WeightProgress today="2026-11-16" day="2026-11-16" accountCreatedOn="2026-11-16" />);
-  expect(await screen.findByText('Baseline 75.6 kg')).toBeVisible();
-  expect(screen.getByTestId('weight-empty')).toHaveTextContent('Log your first weigh-in');
+  expect(await screen.findByTestId('weight-empty')).toHaveTextContent('Log your first weigh-in');
+  expect(screen.queryByText(/Baseline/)).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: /Previous 30 days/ })).toBeDisabled();
 });
