@@ -136,6 +136,11 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("PUT /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("GET /api/coach/saved", s.listSavedRecipes, true)
+
+	// Longevity food scores (#59).
+	route("GET /api/foods/{id}/score", s.foodScore, true)
+	route("GET /api/food-scores", s.foodScores, true)
+	route("POST /api/meal-scores", s.mealScore, true)
 }
 
 type healthResponse struct {
