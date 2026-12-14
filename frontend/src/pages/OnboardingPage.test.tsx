@@ -26,10 +26,10 @@ it('keeps answers across steps, validates each question and opens Today after a 
   expect(screen.getByRole('alert')).toHaveTextContent('Select a gender');
   fireEvent.click(screen.getByLabelText('Female'));
   button('Continue');
-  change('Birthday', '2099-01-01');
+  change('Birthday', '01/01/2099');
   button('Continue');
   expect(screen.getByRole('alert')).toHaveTextContent('birth date');
-  change('Birthday', '2003-06-14');
+  change('Birthday', '14/06/2003');
   button('Continue');
   fireEvent.keyDown(screen.getByRole('spinbutton'), { key: 'ArrowUp' });
   button('Continue');

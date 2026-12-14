@@ -29,8 +29,8 @@ export function deduceGoal(currentKg: number, targetKg: number): Goal {
 
 /** Age in whole years on `today`, or NaN for an unparseable date. */
 function ageOn(birthDate: string, today = new Date()) {
-  const birth = parseBirthday(birthDate);
-  if (!birth) return NaN;
+  const birth = new Date(`${birthDate}T00:00:00`);
+  if (Number.isNaN(birth.getTime())) return NaN;
   let age = today.getFullYear() - birth.getFullYear();
   if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
   return age;

@@ -91,7 +91,11 @@ function Questionnaire({ onComplete, onExpired }: { onComplete: (warnings: strin
     setErrors(e => ({ ...e, [key]: '' }));
     setFailure('');
   }
-  const invalid = validateBiometrics(form);
+  const birthday = parseBirthday(form.birthDate);
+  const birthDate = birthday
+    ? `${birthday.getFullYear()}-${String(birthday.getMonth() + 1).padStart(2, '0')}-${String(birthday.getDate()).padStart(2, '0')}`
+    : '';
+  const invalid = validateBiometrics({ ...form, birthDate });
   invalid.targetWeightKg = targetWeightError(form.targetWeightKg);
   if (!form.dietPreference) invalid.dietPreference = 'Select a diet preference.';
   const current = Number(form.currentWeightKg), target = Number(form.targetWeightKg);
@@ -111,10 +115,7 @@ function Questionnaire({ onComplete, onExpired }: { onComplete: (warnings: strin
     try {
       const { warnings } = await apiFetch<{ warnings?: string[] }>('/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, birthDate: (() => {
-          const date = parseBirthday(form.birthDate)!;
-          return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-        })(), heightCm: Number(form.heightCm), currentWeightKg: current,
+        body: JSON.stringify({ ...form, birthDate, heightCm: Number(form.heightCm), currentWeightKg: current,
           targetWeightKg: target, timezone: browserTimezone() }),
       });
       onComplete(warnings ?? []);
