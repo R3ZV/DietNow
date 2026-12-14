@@ -21,9 +21,12 @@ export function AccountActions() {
     }
   }
   if (loading) return null;
+  // Signed in: the mock's full-width red button (section 5), no heading.
   return <section aria-label="Account">
-    <h2>Account</h2>
-    {session ? <button disabled={pending} onClick={signOut}>Log out</button> : <p><Link to="/login">Log in</Link> · <Link to="/register">Create account</Link></p>}
+    {session ? <button type="button" className="btn-danger" disabled={pending} onClick={signOut}>Log out</button> : <>
+      <h2>Account</h2>
+      <p><Link to="/login">Log in</Link> · <Link to="/register">Create account</Link></p>
+    </>}
     {error && <p role="alert" className="status-error">{error}</p>}
   </section>;
 }

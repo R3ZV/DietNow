@@ -250,3 +250,25 @@ func TestPortionScalingAndBounds(t *testing.T) {
 		}
 	}
 }
+
+// US-20 scenario 2: the goal follows from current vs target weight and is
+// never chosen directly in Settings. Weights within 0.05 kg count as equal.
+func TestDeduceGoal(t *testing.T) {
+	cases := []struct {
+		current, target float64
+		want            models.Goal
+	}{
+		{70, 75, models.GoalBulk},
+		{75, 70, models.GoalCut},
+		{75, 75, models.GoalMaintain},
+		{75.04, 75, models.GoalMaintain},
+		{74.96, 75, models.GoalMaintain},
+		{74.9, 75, models.GoalBulk},
+		{75.1, 75, models.GoalCut},
+	}
+	for _, c := range cases {
+		if got := DeduceGoal(c.current, c.target); got != c.want {
+			t.Errorf("DeduceGoal(%v, %v) = %q, want %q", c.current, c.target, got, c.want)
+		}
+	}
+}

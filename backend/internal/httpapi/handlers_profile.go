@@ -19,7 +19,7 @@ type profileRequest struct {
 	HeightCM        float64              `json:"heightCm"`
 	CurrentWeightKG float64              `json:"currentWeightKg"`
 	ActivityLevel   models.ActivityLevel `json:"activityLevel"`
-	Goal            models.Goal          `json:"goal"`
+	Goal            models.Goal          `json:"goal"` // optional: deduced from target vs current when empty
 	TargetWeightKG  float64              `json:"targetWeightKg"`
 	// Deprecated: the timeframe is derived from the weight difference (US-03).
 	// Still accepted, and ignored, so older clients are not rejected.
@@ -70,6 +70,13 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 	birth, err := models.ParseLocalDate(in.BirthDate)
 	if err != nil {
 		fields["birthDate"] = "required, format YYYY-MM-DD"
+	}
+
+	// Settings (US-20) omits the goal: it follows from current vs target
+	// weight. Onboarding still sends one, which Validate checks against the
+	// target (US-02 scenario 2).
+	if in.Goal == "" && in.TargetWeightKG > 0 {
+		in.Goal = nutrition.DeduceGoal(in.CurrentWeightKG, in.TargetWeightKG)
 	}
 
 	calc := nutrition.Input{

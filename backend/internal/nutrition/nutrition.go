@@ -231,6 +231,24 @@ func MacroSplit(calories, weightKG float64) (proteinG, carbsG, fatG float64) {
 	return round(proteinG, 1), round(carbsG, 1), round(fatG, 1)
 }
 
+// GoalTolerance is how close current and target weight must be (in kg) to
+// count as reached, so a 74.98 kg reading against a 75 kg target is Maintain.
+const GoalTolerance = 0.05
+
+// DeduceGoal derives the physique goal from current vs target weight (US-20):
+// a higher target is a bulk, a lower one a cut, and a reached target is
+// maintenance. Settings never lets the user choose the goal directly.
+func DeduceGoal(currentKG, targetKG float64) models.Goal {
+	switch diff := targetKG - currentKG; {
+	case diff > GoalTolerance:
+		return models.GoalBulk
+	case diff < -GoalTolerance:
+		return models.GoalCut
+	default:
+		return models.GoalMaintain
+	}
+}
+
 // AgeOn returns the age in whole years on a given day.
 func AgeOn(birth, today models.LocalDate) int {
 	age := today.Year - birth.Year

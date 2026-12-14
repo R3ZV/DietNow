@@ -589,6 +589,8 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	bobID := bob.register(e.uniqueEmail("tools-b"))
 	res, body := alice.do("PUT", "/api/profile", validProfile())
 	expectStatus(t, res, http.StatusOK, body)
+	// On an empty day, lunch can exceed one third of the daily target by 30%.
+	lunchLimit := num(body, "profile", "targetCalories") / 3 * 1.3
 	secret := models.Food{Name: fmt.Sprintf("Bob secret %d", time.Now().UnixNano()), OwnerUserID: &bobID,
 		Nutrition: models.Macros{CaloriesKcal: 100}}
 	if err := e.db.Create(&secret).Error; err != nil {
@@ -607,7 +609,6 @@ func TestCoachChecksToolCalls(t *testing.T) {
 			"show_recipe", recipeArgs("Unsearched", chicken, 80, "lunch"),
 			"show_recipe", recipeArgs("Stolen", secret.ID, 80, "lunch"),
 			"show_recipe", recipeArgs("Huge", oats, 5000, "lunch"),
-			// validProfile's target is 2835 kcal: a lunch may hold 30% over a third of it, 1228 kcal.
 			"show_recipe", recipeArgs("Big lunch", oats, 400, "lunch"), // 1556 kcal
 			"show_recipe", map[string]any{"name": "Twice", "mealType": "lunch", "minutes": 5, "language": "Romanian", "steps": []string{"Mix."},
 				"ingredients": []any{map[string]any{"foodId": oats, "grams": 50}, map[string]any{"foodId": oats, "grams": 10}}},
@@ -644,7 +645,7 @@ func TestCoachChecksToolCalls(t *testing.T) {
 	}
 	// Only foods this question's searches returned may go on the card: the
 	// model invents ids otherwise.
-	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", "keep a lunch under 1228 kcal", "listed twice", "mealType", "language", "Error", "unknown tool", "Shown", "one recipe"} {
+	for i, want := range []string{"food 999999999 not found", fmt.Sprintf("food %.0f not found", chicken), "not found", "grams", fmt.Sprintf("keep a lunch under %.0f kcal", lunchLimit), "listed twice", "mealType", "language", "Error", "unknown tool", "Shown", "one recipe"} {
 		if !strings.Contains(results[i], want) {
 			t.Errorf("result %d = %q, want it to mention %q", i, results[i], want)
 		}

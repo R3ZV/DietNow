@@ -1,0 +1,68 @@
+/* Settings (mock section 5), ported from design/mockups styles.css. */
+.settings { max-width: 560px; }
+.settings-email { text-align: center; margin: 0 0 0.5rem; font-weight: 700; overflow-wrap: anywhere; }
+
+.settings-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+.settings-group legend {
+  padding: 0;
+  margin: 1.4rem 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.set-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.25rem 1rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 0.55rem 1rem;
+  min-height: 3rem;
+  box-sizing: border-box;
+}
+.set-row + .set-row { border-top: none; }
+.settings-group legend + .set-row { border-radius: 14px 14px 0 0; }
+.set-row:last-child { border-radius: 0 0 14px 14px; }
+.set-row label, .set-label { font-weight: 600; font-size: 0.92rem; }
+.set-label small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--muted); }
+.set-value { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+
+/* Inline editors look like the mock's right-aligned values until focused. */
+.app-main .set-row :is(input, select) {
+  flex: 0 1 11rem;
+  min-width: 0;
+  text-align: right;
+  text-align-last: right;
+  color: var(--muted);
+  background: transparent;
+  border-color: transparent;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.app-main .set-row :is(input, select):hover { border-color: var(--border); }
+.app-main .set-row :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--text); }
+.app-main .set-row [aria-invalid="true"] { border-color: var(--danger); color: var(--text); }
+.set-row select option { color: var(--text); background: var(--surface-2); }
+.set-error { flex-basis: 100%; text-align: right; color: var(--danger); font-size: 0.82rem; }
+
+.settings-note { text-align: center; color: var(--accent); font-size: 0.85rem; font-weight: 600; margin: 1rem 0 0.75rem; }
+.settings-saved p { margin: 0 0 0.5rem; text-align: center; font-size: 0.9rem; }
+.settings-warning { color: var(--warning, #e0a43a); }
+
+.app-main .settings .btn-primary,
+.app-main .btn-danger {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  font-weight: 700;
+}
+.app-main .settings .btn-primary { background: var(--accent); color: #0a1c10; }
+.app-main .btn-danger { margin-top: 2rem; background: var(--danger); color: #fff; }
+.app-main .settings :is(.btn-primary, .btn-danger):focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
