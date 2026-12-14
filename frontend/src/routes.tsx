@@ -3,11 +3,11 @@ import { Outlet, type RouteObject } from 'react-router-dom';
 import { AccountActions } from './components/AccountActions';
 import { Layout } from './components/Layout';
 import { CoachPage } from './pages/CoachPage';
+import { FavoritesPage } from './pages/FavoritesPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { TodayPage } from './pages/TodayPage';
 import { LoginPage } from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { PlaceholderPage } from './pages/PlaceholderPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { TrackerPage } from './pages/TrackerPage';
 
@@ -24,7 +24,6 @@ export const providerFutureFlags = { v7_startTransition: true } as const;
 
 /**
  * Auth screens share the session provider but omit the application chrome.
- * Feature tasks replace the placeholder pages with real implementations.
  */
 export const routes: RouteObject[] = [
   {
@@ -39,7 +38,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <TodayPage /> },
           { path: 'tracker', element: <TrackerPage /> },
           { path: 'add', element: <TrackerPage addOnly /> },
-          { path: 'favorites', element: <PlaceholderPage title="Favorites" description="Your saved meals and foods." /> },
+          { path: 'favorites', element: <FavoritesPage /> },
           { path: 'chat', element: <CoachPage /> },
           { path: 'profile', element: <><ProfilePage /><AccountActions /></> },
           { path: '*', element: <NotFoundPage /> },

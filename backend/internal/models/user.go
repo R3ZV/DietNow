@@ -7,7 +7,7 @@ import (
 )
 
 // User is the identity/auth root. Everything a user owns (profile, weigh-ins,
-// meal entries, private foods) hangs off this record and is deleted with it
+// meal entries, private foods, Coach messages) hangs off this record and is deleted with it
 // (OnDelete:CASCADE for owned rows; private foods cascade, global foods are
 // untouched because they have a NULL owner).
 type User struct {
@@ -28,6 +28,7 @@ type User struct {
 	MealEntries []MealEntry  `gorm:"constraint:OnDelete:CASCADE;" json:"mealEntries,omitempty"`
 	// Private foods created by this user. Global foods have OwnerUserID = NULL
 	// and are intentionally NOT part of this cascade.
-	Foods    []Food    `gorm:"foreignKey:OwnerUserID;constraint:OnDelete:CASCADE;" json:"foods,omitempty"`
-	Sessions []Session `gorm:"constraint:OnDelete:CASCADE;" json:"-"`
+	Foods        []Food        `gorm:"foreignKey:OwnerUserID;constraint:OnDelete:CASCADE;" json:"foods,omitempty"`
+	Sessions     []Session     `gorm:"constraint:OnDelete:CASCADE;" json:"-"`
+	ChatMessages []ChatMessage `gorm:"constraint:OnDelete:CASCADE;" json:"-"`
 }

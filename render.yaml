@@ -67,6 +67,9 @@ services:
         value: "1440"
       - key: BCRYPT_COST
         value: "12"
+      # Coach chat (US-14). Secret: Render asks for the value; it is never in git.
+      - key: GROQ_API_KEY
+        sync: false
 
 databases:
   - name: dietnow-staging-db

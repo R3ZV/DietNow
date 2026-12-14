@@ -17,6 +17,7 @@ var AllModels = []any{
 	&models.WeightLog{},
 	&models.MealEntry{},
 	&models.Session{},
+	&models.ChatMessage{},
 }
 
 // Migrate creates/updates all tables, columns, indexes, foreign keys, and CHECK

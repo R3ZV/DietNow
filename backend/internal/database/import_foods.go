@@ -23,6 +23,9 @@ type foundationFood struct {
 		} `json:"nutrient"`
 		Amount *float64 `json:"amount"`
 	} `json:"foodNutrients"`
+	FoodCategory struct {
+		Description string `json:"description"`
+	} `json:"foodCategory"`
 }
 
 // ImportFoundationFoods imports USDA's per-100g values atomically. Only rows
@@ -54,7 +57,7 @@ func ImportFoundationFoods(db *gorm.DB, reader io.Reader) (int, error) {
 				Columns: []clause.Column{{Name: "fdc_id"}},
 				// Explicit list protects ownership, IDs and creation timestamps.
 				DoUpdates: clause.AssignmentColumns([]string{
-					"name", "is_verified", "usda_nutrients", "updated_at",
+					"name", "is_verified", "usda_nutrients", "updated_at", "food_category",
 					"per100g_calories_kcal", "per100g_protein_g", "per100g_carbs_g", "per100g_fat_g",
 					"per100g_fiber_g", "per100g_sugar_g", "per100g_sodium_mg", "per100g_potassium_mg", "per100g_magnesium_mg",
 					"per100g_calcium_mg", "per100g_iron_mg", "per100g_vitamin_aug", "per100g_vitamin_cmg",
@@ -100,6 +103,7 @@ func decodeFoundationFood(raw json.RawMessage) (models.Food, error) {
 		return models.Food{}, err
 	}
 	food := models.Food{Name: source.Description, FDCID: &source.FDCID, IsVerified: true, USDANutrients: datatypes.JSON(original.Nutrients)}
+	food.FoodCategory = strings.TrimSpace(source.FoodCategory.Description)
 	// Standardize mass units before mapping. IU values are not interchangeable
 	// with micrograms and are intentionally not converted here.
 	values := map[int]float64{}

@@ -1,0 +1,13 @@
+/* Coach recipe card (mock section 6), ported from design/mockups styles.css. */
+.recipe-card { margin-top: 0.6rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); white-space: normal; }
+.recipe-card b { font-size: 0.95rem; }
+.recipe-card small { display: block; color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0 0.5rem; }
+.recipe-card details { font-size: 0.85rem; }
+.recipe-card summary { cursor: pointer; color: var(--accent); }
+.recipe-card ul, .recipe-card ol { margin: 0.4rem 0; padding-left: 1.2rem; }
+.recipe-card .status-error { margin: 0.5rem 0 0; font-size: 0.85rem; }
+
+.recipe-actions { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
+.app-main .recipe-actions button { flex: 1; padding: 0.5rem 0.75rem; border-radius: 999px; font-size: 0.85rem; font-weight: 600; background: transparent; }
+.app-main .recipe-actions .recipe-add { border-color: var(--accent); background: var(--accent); color: #0a1c10; font-weight: 700; }
+.app-main .recipe-actions [aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }

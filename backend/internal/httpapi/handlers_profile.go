@@ -21,13 +21,15 @@ type profileRequest struct {
 	ActivityLevel   models.ActivityLevel `json:"activityLevel"`
 	Goal            models.Goal          `json:"goal"`
 	TargetWeightKG  float64              `json:"targetWeightKg"`
-	TimeframeWeeks  int                  `json:"timeframeWeeks"`
-	Timezone        string               `json:"timezone"` // IANA zone, default UTC
+	// Deprecated: the timeframe is derived from the weight difference (US-03).
+	// Still accepted, and ignored, so older clients are not rejected.
+	TimeframeWeeks *int   `json:"timeframeWeeks,omitempty"`
+	Timezone       string `json:"timezone"` // IANA zone, default UTC
 }
 
 type profileResponse struct {
 	Profile models.UserProfile `json:"profile"`
-	// Warnings are advisory (e.g. a too-fast pace); the profile is still saved.
+	// Warnings are advisory (e.g. the calorie safety floor); the profile is still saved.
 	Warnings []string `json:"warnings"`
 }
 
@@ -77,10 +79,9 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 		ActivityLevel:   in.ActivityLevel,
 		Goal:            in.Goal,
 		TargetWeightKG:  in.TargetWeightKG,
-		TimeframeWeeks:  in.TimeframeWeeks,
 	}
 	if in.Goal == models.GoalMaintain {
-		calc.TargetWeightKG, calc.TimeframeWeeks = in.CurrentWeightKG, 0
+		calc.TargetWeightKG = in.CurrentWeightKG
 	}
 	if _, bad := fields["birthDate"]; !bad {
 		calc.Age = nutrition.AgeOn(birth, models.TodayIn(loc))
@@ -113,7 +114,7 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 		TargetWeightKG:      calc.TargetWeightKG,
 		ActivityLevel:       calc.ActivityLevel,
 		Goal:                calc.Goal,
-		TimeframeWeeks:      calc.TimeframeWeeks,
+		TimeframeWeeks:      targets.TimeframeWeeks,
 		Timezone:            tz,
 		BMR:                 targets.BMR,
 		TDEE:                targets.TDEE,

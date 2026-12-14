@@ -1,9 +1,13 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -14,25 +18,31 @@ import (
 	"github.com/dietnow/backend/internal/repository"
 )
 
-// GET /api/foods?q=chicken&limit=20 — global foods plus the caller's private
-// ones, nutrition per 100 g (US-09).
+// GET /api/foods?q=chicken&limit=20&sort=protein&tags=vegetarian&maxKcal=200 —
+// global foods plus the caller's private ones, nutrition per 100 g (US-09),
+// optionally filtered and sorted (#62).
 func (s *server) searchFoods(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	params := r.URL.Query()
+	filter, fields := parseFoodFilter(params)
+	q := strings.TrimSpace(params.Get("q"))
 	if n := utf8.RuneCountInString(q); n < 2 || n > 100 {
-		WriteValidationError(w, map[string]string{"q": "search text must be 2-100 characters"})
-		return
+		fields["q"] = "search text must be 2-100 characters"
 	}
 	limit := 25
-	if raw := r.URL.Query().Get("limit"); raw != "" {
+	if raw := params.Get("limit"); raw != "" {
 		n, err := strconv.Atoi(raw)
 		if err != nil || n < 1 || n > 100 {
-			WriteValidationError(w, map[string]string{"limit": "must be between 1 and 100"})
-			return
+			fields["limit"] = "must be between 1 and 100"
+		} else {
+			limit = n
 		}
-		limit = n
 	}
-	foods, err := s.foods.Search(r.Context(), user.ID, q, limit)
+	if len(fields) > 0 {
+		WriteValidationError(w, fields)
+		return
+	}
+	foods, err := s.foods.SearchFiltered(r.Context(), user.ID, q, limit, filter)
 	if err != nil {
 		s.internalError(w, "search foods", err)
 		return
@@ -41,6 +51,48 @@ func (s *server) searchFoods(w http.ResponseWriter, r *http.Request) {
 		foods = []models.Food{}
 	}
 	WriteJSON(w, http.StatusOK, map[string]any{"foods": foods})
+}
+
+// parseFoodFilter reads the optional sort, tags and maxKcal search parameters
+// (#62). Empty values count as absent. It returns every invalid field.
+func parseFoodFilter(v url.Values) (repository.FoodFilter, map[string]string) {
+	f := repository.FoodFilter{Sort: repository.SortRelevance}
+	errs := map[string]string{}
+	switch sort := repository.FoodSort(v.Get("sort")); sort {
+	case "", repository.SortRelevance:
+	case repository.SortProtein, repository.SortCalories:
+		f.Sort = sort
+	default:
+		errs["sort"] = "must be relevance, protein or calories"
+	}
+	selected := map[repository.DietTag]bool{}
+	for _, raw := range v["tags"] {
+		if raw == "" {
+			continue
+		}
+		for _, item := range strings.Split(raw, ",") {
+			tag := repository.DietTag(strings.TrimSpace(item))
+			if !slices.Contains(repository.DietTags, tag) {
+				errs["tags"] = "must be a comma-separated list of high-protein, vegetarian, low-fat, low-carb"
+				break
+			}
+			selected[tag] = true
+		}
+	}
+	for _, tag := range repository.DietTags {
+		if selected[tag] {
+			f.Tags = append(f.Tags, tag)
+		}
+	}
+	if raw := v.Get("maxKcal"); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 1 || n > 1000 {
+			errs["maxKcal"] = "must be a whole number between 1 and 1000"
+		} else {
+			f.MaxKcal = n
+		}
+	}
+	return f, errs
 }
 
 type createMealRequest struct {
@@ -182,27 +234,42 @@ type dailySummary struct {
 func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
 
-	profile, err := s.profiles.Get(r.Context(), user.ID)
+	out, err := s.loadSummary(r.Context(), user, r.URL.Query().Get("date"))
+	if errors.Is(err, errBadDate) {
+		WriteValidationError(w, map[string]string{"date": "format YYYY-MM-DD"})
+		return
+	}
+	if err != nil {
+		s.internalError(w, "daily summary", err)
+		return
+	}
+	WriteJSON(w, http.StatusOK, out)
+}
+
+var errBadDate = errors.New("date must be YYYY-MM-DD")
+
+// loadSummary builds the dashboard of one day. An empty rawDate means today in
+// the user's profile time zone. Shared by the dashboard and the Coach (US-14),
+// so both always see the same numbers.
+func (s *server) loadSummary(ctx context.Context, user models.User, rawDate string) (dailySummary, error) {
+	profile, err := s.profiles.Get(ctx, user.ID)
 	hasProfile := err == nil
 	if err != nil && !errors.Is(err, repository.ErrNotFound) {
-		s.internalError(w, "load profile", err)
-		return
+		return dailySummary{}, fmt.Errorf("load profile: %w", err)
 	}
 
 	var day models.LocalDate
-	if raw := r.URL.Query().Get("date"); raw != "" {
-		if day, err = models.ParseLocalDate(raw); err != nil {
-			WriteValidationError(w, map[string]string{"date": "format YYYY-MM-DD"})
-			return
+	if rawDate != "" {
+		if day, err = models.ParseLocalDate(rawDate); err != nil {
+			return dailySummary{}, errBadDate
 		}
 	} else {
 		day = models.TodayIn(profile.Location())
 	}
 
-	entries, err := s.meals.ListForDay(r.Context(), user.ID, day)
+	entries, err := s.meals.ListForDay(ctx, user.ID, day)
 	if err != nil {
-		s.internalError(w, "list meals", err)
-		return
+		return dailySummary{}, fmt.Errorf("list meals: %w", err)
 	}
 
 	order := []models.MealType{models.MealBreakfast, models.MealLunch, models.MealDinner, models.MealSnack}
@@ -226,10 +293,9 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		sections[i].Subtotal = sections[i].Subtotal.rounded()
 	}
 
-	weights, err := s.weights.History(r.Context(), user.ID, day, day)
+	weights, err := s.weights.History(ctx, user.ID, day, day)
 	if err != nil {
-		s.internalError(w, "load daily weight", err)
-		return
+		return dailySummary{}, fmt.Errorf("load daily weight: %w", err)
 	}
 	out := dailySummary{AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
 	if len(weights) > 0 {
@@ -250,7 +316,7 @@ func (s *server) dailySummary(w http.ResponseWriter, r *http.Request) {
 		}.rounded()
 		out.Targets, out.Remaining = &targets, &remaining
 	}
-	WriteJSON(w, http.StatusOK, out)
+	return out, nil
 }
 
 // PUT /api/weights/{date} creates or replaces the caller's weigh-in for that local day.

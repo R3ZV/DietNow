@@ -50,7 +50,7 @@ func TestMVPFlowSmoke(t *testing.T) {
 func validProfile() map[string]any {
 	return map[string]any{
 		"gender": "male", "birthDate": "2000-01-01", "heightCm": 180, "currentWeightKg": 70,
-		"activityLevel": "moderate", "goal": "bulk", "targetWeightKg": 75, "timeframeWeeks": 10,
+		"activityLevel": "moderate", "goal": "bulk", "targetWeightKg": 75,
 		"timezone": "Europe/Bucharest",
 	}
 }
@@ -231,7 +231,6 @@ func TestMVPBiometricAndTargetBoundaries(t *testing.T) {
 		{"unknown activity", with(validProfile(), "activityLevel", "couch"), "activityLevel"},
 		{"bulk target below current", with(validProfile(), "targetWeightKg", 65), "targetWeightKg"},
 		{"cut target above current", with(validProfile(), "goal", "cut"), "targetWeightKg"},
-		{"zero weeks", with(validProfile(), "timeframeWeeks", 0), "timeframeWeeks"},
 		{"bad time zone", with(validProfile(), "timezone", "Mars/Olympus"), "timezone"},
 	}
 	for _, tc := range invalid {
@@ -268,7 +267,8 @@ func TestMVPBiometricAndTargetBoundaries(t *testing.T) {
 	res, body = c.do("PUT", "/api/profile", validProfile())
 	expectStatus(t, res, http.StatusOK, body)
 	p := body["profile"].(map[string]any)
-	if p["weeklyRateKg"] != 0.5 || p["dailyAdjustmentKcal"] != 400.0 || num(p, "targetCalories") != num(p, "tdee")+400 {
+	// US-03: fixed +0.25 kg/week bulk, +5 kg -> 20 weeks, +200 kcal/day.
+	if p["weeklyRateKg"] != 0.25 || p["timeframeWeeks"] != 20.0 || p["dailyAdjustmentKcal"] != 200.0 || num(p, "targetCalories") != num(p, "tdee")+200 {
 		t.Errorf("bulk targets: %v", p)
 	}
 	if kcal := num(p, "targetProteinG")*4 + num(p, "targetCarbsG")*4 + num(p, "targetFatG")*9; math.Abs(kcal-num(p, "targetCalories")) > 1 {
@@ -278,18 +278,26 @@ func TestMVPBiometricAndTargetBoundaries(t *testing.T) {
 		t.Errorf("unexpected warnings %v", w)
 	}
 
-	// Unrealistic pace is saved but flagged (US-03 scenario 2).
-	res, body = c.do("PUT", "/api/profile", with(validProfile(), "targetWeightKg", 80, "timeframeWeeks", 2))
+	// US-03 scenario 3: a new target recomputes and persists the timeframe; a
+	// client-sent timeframe (the removed input) is accepted but ignored.
+	res, body = c.do("PUT", "/api/profile", with(validProfile(), "currentWeightKg", 72.5, "timeframeWeeks", 2))
 	expectStatus(t, res, http.StatusOK, body)
-	if w := body["warnings"].([]any); len(w) != 1 {
-		t.Errorf("10 kg in 2 weeks: warnings %v, want 1", w)
+	res, body = c.do("GET", "/api/profile", nil)
+	expectStatus(t, res, http.StatusOK, body)
+	if p = body["profile"].(map[string]any); p["timeframeWeeks"] != 10.0 || p["weeklyRateKg"] != 0.25 {
+		t.Errorf("72.5 -> 75 kg: %v, want 10 weeks at +0.25 kg/week", p)
+	}
+	res, body = c.do("PUT", "/api/profile", with(validProfile(), "goal", "cut", "targetWeightKg", 65))
+	expectStatus(t, res, http.StatusOK, body)
+	if p = body["profile"].(map[string]any); p["timeframeWeeks"] != 10.0 || p["weeklyRateKg"] != -0.5 {
+		t.Errorf("cut 70 -> 65 kg: %v, want 10 weeks at -0.5 kg/week", p)
 	}
 
 	// Switching to maintenance removes the surplus (US-20 recalibration).
-	res, body = c.do("PUT", "/api/profile", with(validProfile(), "goal", "maintain", "targetWeightKg", nil, "timeframeWeeks", nil))
+	res, body = c.do("PUT", "/api/profile", with(validProfile(), "goal", "maintain", "targetWeightKg", nil))
 	expectStatus(t, res, http.StatusOK, body)
 	p = body["profile"].(map[string]any)
-	if num(p, "targetCalories") != num(p, "tdee") || num(p, "dailyAdjustmentKcal") != 0 {
+	if num(p, "targetCalories") != num(p, "tdee") || num(p, "dailyAdjustmentKcal") != 0 || p["timeframeWeeks"] != 0.0 || p["weeklyRateKg"] != 0.0 {
 		t.Errorf("maintain: %v", p)
 	}
 }

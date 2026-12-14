@@ -24,12 +24,18 @@ func NewFoodRepository(db *gorm.DB) *FoodRepository {
 // minimum distances are summed. Literal fragments score zero. Visibility and
 // soft deletion are applied before returning any results.
 func (r *FoodRepository) Search(ctx context.Context, userID uint, nameLike string, limit int) ([]models.Food, error) {
+	return r.SearchFiltered(ctx, userID, nameLike, limit, FoodFilter{})
+}
+
+// SearchFiltered is Search narrowed by diet tags and a calorie limit and
+// ordered by the chosen sort within each relevance tier (#62).
+func (r *FoodRepository) SearchFiltered(ctx context.Context, userID uint, nameLike string, limit int, f FoodFilter) ([]models.Food, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 25
 	}
 	var foods []models.Food
 	query := strings.TrimSpace(nameLike)
-	db := r.db.WithContext(ctx).Model(&models.Food{}).Scopes(VisibleFoodsFor(userID))
+	db := r.db.WithContext(ctx).Model(&models.Food{}).Scopes(VisibleFoodsFor(userID), dietFilter(f))
 	if query != "" && strings.IndexFunc(query, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) }) < 0 {
 		// Punctuation-only input has no words to compare; match it literally.
 		db = db.Where("strpos(lower(name), lower(?)) > 0", query)
@@ -48,8 +54,37 @@ func (r *FoodRepository) Search(ctx context.Context, userID uint, nameLike strin
 			WHERE q.word <> ''
 		) AS match_score`, query).Order("match_score.distance ASC")
 	}
+	switch f.Sort {
+	case SortProtein:
+		db = db.Order("foods.per100g_protein_g DESC")
+	case SortCalories:
+		db = db.Order("foods.per100g_calories_kcal ASC")
+	}
 	err := db.Order("is_verified DESC, name ASC, foods.id ASC").Limit(limit).Find(&foods).Error
 	return foods, err
+}
+
+// dietFilter applies the filter's diet tags and calorie limit. Tags are
+// ANDed; unknown tags are ignored.
+func dietFilter(f FoodFilter) func(*gorm.DB) *gorm.DB {
+	return func(db *gorm.DB) *gorm.DB {
+		for _, tag := range f.Tags {
+			switch tag {
+			case TagHighProtein:
+				db = db.Where("foods.per100g_protein_g >= ?", HighProteinMinG)
+			case TagLowFat:
+				db = db.Where("foods.per100g_fat_g <= ?", LowFatMaxG)
+			case TagLowCarb:
+				db = db.Where("foods.per100g_carbs_g <= ?", LowCarbMaxG)
+			case TagVegetarian:
+				db = db.Where("foods.food_category IN ? AND foods.name !~* ?", VegetarianCategories, nonVegetarianNamePattern)
+			}
+		}
+		if f.MaxKcal > 0 {
+			db = db.Where("foods.per100g_calories_kcal < ?", f.MaxKcal)
+		}
+		return db
+	}
 }
 
 // GetVisible fetches one food by id, but only if it is visible to the user.
@@ -75,6 +110,7 @@ func (r *FoodRepository) CreatePrivate(ctx context.Context, userID uint, food *m
 	food.IsVerified = false // only the seed/admin path creates verified globals
 	food.FDCID = nil
 	food.USDANutrients = nil
+	food.FoodCategory = "" // USDA categories come only from the importer
 	return r.db.WithContext(ctx).Create(food).Error
 }
 
@@ -87,6 +123,7 @@ func (r *FoodRepository) UpdatePrivate(ctx context.Context, userID, foodID uint,
 	delete(fields, "is_verified")
 	delete(fields, "fdc_id")
 	delete(fields, "usda_nutrients")
+	delete(fields, "food_category")
 	delete(fields, "id")
 
 	res := r.db.WithContext(ctx).
