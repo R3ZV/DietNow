@@ -3,7 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, apiFetch, errorMessage } from '../api/client';
 import { useAuth } from '../auth/context';
 import {
-  browserTimezone, deduceGoal, dietPresets, formatRate, goalLabels, targetWeightError,
+  browserTimezone, deduceGoal, dietPresets, formatRate, goalLabels, parseBirthday, targetWeightError,
   validateBiometrics, weeksToTarget, WEEKLY_RATE_KG,
 } from './profileForm';
 import './OnboardingPage.css';
@@ -111,7 +111,10 @@ function Questionnaire({ onComplete, onExpired }: { onComplete: (warnings: strin
     try {
       const { warnings } = await apiFetch<{ warnings?: string[] }>('/profile', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, heightCm: Number(form.heightCm), currentWeightKg: current,
+        body: JSON.stringify({ ...form, birthDate: (() => {
+          const date = parseBirthday(form.birthDate)!;
+          return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        })(), heightCm: Number(form.heightCm), currentWeightKg: current,
           targetWeightKg: target, timezone: browserTimezone() }),
       });
       onComplete(warnings ?? []);
@@ -137,12 +140,17 @@ function Questionnaire({ onComplete, onExpired }: { onComplete: (warnings: strin
   }
   function field(key: 'birthDate' | 'currentWeightKg' | 'targetWeightKg', label: string) {
     const date = key === 'birthDate';
-    return <label className="onb-field">{label.replace(' (kg)', '')}
-      <input aria-label={label} type={date ? 'date' : 'number'} inputMode={date ? undefined : 'decimal'} min={date ? undefined : 30}
-        max={date ? undefined : 300} step={date ? undefined : 'any'} value={form[key]}
+    if (date) return <label className="onb-field">Birthday
+      <input aria-label="Birthday" type="text" inputMode="numeric" placeholder="dd/mm/yyyy"
+        value={form.birthDate} aria-invalid={!!errors.birthDate}
+        aria-describedby={errors.birthDate ? 'birthDate-error' : undefined}
+        onChange={e => update('birthDate', e.target.value)} />
+    </label>;
+    return <label className="onb-field onb-weight-field">{label}
+      <input type="number" inputMode="decimal" min={30}
+        max={300} step="any" placeholder={key === 'currentWeightKg' ? 'e.g. 72.5' : 'e.g. 75'} value={form[key]}
         aria-invalid={!!errors[key]} aria-describedby={errors[key] ? key + '-error' : undefined}
         onChange={e => update(key, e.target.value)} />
-      {!date && <small aria-hidden="true">kg</small>}
     </label>;
   }
   return <main className="onboarding">

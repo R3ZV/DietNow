@@ -29,11 +29,21 @@ export function deduceGoal(currentKg: number, targetKg: number): Goal {
 
 /** Age in whole years on `today`, or NaN for an unparseable date. */
 function ageOn(birthDate: string, today = new Date()) {
-  const birth = new Date(`${birthDate}T00:00:00`);
-  if (!birthDate || Number.isNaN(birth.getTime())) return NaN;
+  const birth = parseBirthday(birthDate);
+  if (!birth) return NaN;
   let age = today.getFullYear() - birth.getFullYear();
   if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
   return age;
+}
+
+/** Parse the onboarding birthday format without allowing Date to normalize invalid days. */
+export function parseBirthday(value: string) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  if (!match) return null;
+  const [, dayText, monthText, yearText] = match;
+  const day = Number(dayText), month = Number(monthText), year = Number(yearText);
+  const date = new Date(year, month - 1, day);
+  return year >= 1000 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 
 const outside = (raw: string, min: number, max: number) => !raw || !(Number(raw) >= min && Number(raw) <= max);

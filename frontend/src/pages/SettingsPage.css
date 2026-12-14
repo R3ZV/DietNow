@@ -44,6 +44,7 @@
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
+.app-main .set-row input::placeholder { color: var(--muted); opacity: .65; }
 .app-main .set-row :is(input, select):hover { border-color: var(--border); }
 .app-main .set-row :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; color: var(--text); }
 .app-main .set-row [aria-invalid="true"] { border-color: var(--danger); color: var(--text); }

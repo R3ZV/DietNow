@@ -134,14 +134,14 @@ function SettingsForm({ initial }: { initial: Profile }) {
       {select('gender', 'Gender', [['female', 'Female'], ['male', 'Male']])}
       {input('birthDate', 'Birthday', 'date')}
       {input('heightCm', 'Height (cm)', 'number', { min: 100, max: 250, step: 'any' })}
-      {input('currentWeightKg', 'Weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
+      {input('currentWeightKg', 'Weight (kg)', 'number', { min: 30, max: 300, step: 'any', placeholder: 'e.g. 72.5' })}
       {select('activityLevel', 'Activity level', activities)}
     </fieldset>
 
     <fieldset className="settings-group" disabled={saving}>
       <legend>Goal &amp; plan</legend>
       {readOnly('Goal', 'deduced-goal', goalLabels[goal] ?? goal, 'Set by your target weight')}
-      {input('targetWeightKg', 'Target weight (kg)', 'number', { min: 30, max: 300, step: 'any' })}
+      {input('targetWeightKg', 'Target weight (kg)', 'number', { min: 30, max: 300, step: 'any', placeholder: 'e.g. 75' })}
       {weightsValid && goal !== 'maintain' && readOnly('Timeframe (weeks)', 'timeframe', String(weeksToTarget(goal, current, target)))}
       {readOnly('Weekly rate', 'weekly-rate', weightsValid ? formatRate(WEEKLY_RATE_KG[goal]) : '—')}
       {select('dietPreference', 'Diet preference', saved.dietPreference ? dietPresets : [['', 'Weight-based split'], ...dietPresets])}

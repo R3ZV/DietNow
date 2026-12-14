@@ -24,11 +24,29 @@
 .onb-choices label:has(:checked), .onb-goal { background: var(--accent-soft); border-color: var(--accent); }
 .onb-choices small, .onb-goal small { display: block; font-size: .85rem; font-weight: 400; margin-top: .2rem; }
 .onb-choices input { accent-color: var(--accent); width: 20px; height: 20px; flex-shrink: 0; }
-.onb-field { margin-bottom: 1.25rem; font-size: .9rem; font-weight: 600; }
-.onb-field input { justify-self: center; width: min(100%, 220px); min-width: 0; padding: .7rem .5rem; font: inherit; font-size: 2.6rem; font-weight: 800; color: var(--text); text-align: center; }
-.onb-field input[type='date'] { width: auto; max-width: 100%; font-size: 1.9rem; }
+.onb-field {
+  grid-template-columns: minmax(0, 1fr);
+  gap: .35rem;
+  margin-bottom: 1rem;
+  font-size: .9rem;
+  font-weight: 600;
+}
+.onb-field input {
+  justify-self: center;
+  box-sizing: border-box;
+  width: min(100%, 9rem);
+  min-width: 0;
+  min-height: 44px;
+  padding: .375rem .625rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--text);
+  text-align: center;
+}
+.onboarding input::placeholder { color: #8fa398; opacity: .7; }
 .onb-field input[aria-invalid='true'] { border-color: var(--danger); }
-.onb-field small { text-align: center; color: var(--muted); font-weight: 400; }
+.onb-weight-field { text-align: center; }
 .onb-goal { padding: 1rem; }
 .onb-goal small { color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
 .onb-goal strong { display: block; margin-top: .25rem; font-size: 1.35rem; }

@@ -50,7 +50,7 @@ export function WeightSheet({ title, day, minDate, maxDate, weightKg, onCancel, 
     <form onSubmit={submit}>
       <div className="weight-fields">
         <label>Weight (kg)
-          <input type="number" inputMode="decimal" min="30" max="300" step="0.1" required
+          <input type="number" inputMode="decimal" min="30" max="300" step="0.1" placeholder="e.g. 72.5" required
             aria-invalid={invalid} aria-describedby={invalid ? 'weight-hint' : undefined}
             value={weight} disabled={pending} onChange={(e) => setWeight(e.target.value)} />
         </label>
