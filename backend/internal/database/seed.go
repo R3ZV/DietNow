@@ -110,13 +110,13 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 			Name:       "Rolled Oats",
 			IsVerified: true,
 			Nutrition:  models.Macros{CaloriesKcal: 389, ProteinG: 16.9, CarbsG: 66.3, FatG: 6.9},
-			Micros:     models.Micros{FiberG: 10.6, IronMG: 4.7, PotassiumMG: 429, CalciumMG: 54},
+			Micros:     models.Micros{FiberG: 10.6, IronMG: 4.7, PotassiumMG: 429, CalciumMG: 54, MagnesiumMG: 138, Omega3G: 0.1},
 		},
 		{
 			Name:       "Blueberries",
 			IsVerified: true,
 			Nutrition:  models.Macros{CaloriesKcal: 57, ProteinG: 0.7, CarbsG: 14.5, FatG: 0.3},
-			Micros:     models.Micros{FiberG: 2.4, VitaminCMG: 9.7, VitaminKUG: 19.3},
+			Micros:     models.Micros{FiberG: 2.4, VitaminCMG: 9.7, VitaminKUG: 19.3, MagnesiumMG: 6, PotassiumMG: 77},
 			// Flavonoid antioxidants are a key longevity marker for berries.
 			Antioxidants: datatypes.JSONMap{"anthocyanins_mg": 163.0, "polyphenols_mg": 560.0},
 		},
@@ -124,21 +124,39 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 			Name:       "Chicken Breast, cooked",
 			IsVerified: true,
 			Nutrition:  models.Macros{CaloriesKcal: 165, ProteinG: 31, CarbsG: 0, FatG: 3.6},
-			Micros:     models.Micros{PotassiumMG: 256, SodiumMG: 74},
+			Micros:     models.Micros{PotassiumMG: 256, SodiumMG: 74, MagnesiumMG: 29, Omega3G: 0.04, VitaminDUG: 0.1},
 		},
 		{
 			Name:         "Extra Virgin Olive Oil",
 			IsVerified:   true,
 			Nutrition:    models.Macros{CaloriesKcal: 884, ProteinG: 0, CarbsG: 0, FatG: 100},
-			Micros:       models.Micros{VitaminEMG: 14.4, VitaminKUG: 60.2},
+			Micros:       models.Micros{VitaminEMG: 14.4, VitaminKUG: 60.2, Omega3G: 0.76},
 			Antioxidants: datatypes.JSONMap{"polyphenols_mg": 62.0, "oleocanthal_mg": 9.0},
 		},
 		{
 			Name:         "Broccoli, steamed",
 			IsVerified:   true,
 			Nutrition:    models.Macros{CaloriesKcal: 35, ProteinG: 2.4, CarbsG: 7.2, FatG: 0.4},
-			Micros:       models.Micros{FiberG: 3.3, VitaminCMG: 65, VitaminKUG: 141, CalciumMG: 40},
+			Micros:       models.Micros{FiberG: 3.3, VitaminCMG: 65, VitaminKUG: 141, CalciumMG: 40, MagnesiumMG: 21, PotassiumMG: 293, VitaminEMG: 1.45},
 			Antioxidants: datatypes.JSONMap{"sulforaphane_mg": 1.5},
+		},
+		{
+			Name:       "Salmon, baked",
+			IsVerified: true,
+			Nutrition:  models.Macros{CaloriesKcal: 206, ProteinG: 22.1, CarbsG: 0, FatG: 12.4},
+			Micros:     models.Micros{Omega3G: 2.5, VitaminDUG: 13.1, MagnesiumMG: 30, PotassiumMG: 384, SodiumMG: 61},
+		},
+		{
+			Name:       "White Rice, cooked",
+			IsVerified: true,
+			Nutrition:  models.Macros{CaloriesKcal: 130, ProteinG: 2.7, CarbsG: 28.2, FatG: 0.3},
+			Micros:     models.Micros{FiberG: 0.4, MagnesiumMG: 12, PotassiumMG: 35, SodiumMG: 1},
+		},
+		{
+			Name:       "White Bread",
+			IsVerified: true,
+			Nutrition:  models.Macros{CaloriesKcal: 266, ProteinG: 8.9, CarbsG: 49.4, FatG: 3.3},
+			Micros:     models.Micros{FiberG: 2.7, MagnesiumMG: 23, PotassiumMG: 100, SodiumMG: 490, CalciumMG: 151},
 		},
 	}
 
@@ -146,9 +164,9 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 	for i := range catalog {
 		f := catalog[i]
 		// Natural key for a GLOBAL food = name with a NULL owner. FirstOrCreate
-		// with that filter makes re-seeding a no-op.
+		// with that filter never duplicates a food and refreshes its nutrients.
 		if err := tx.Where("name = ? AND owner_user_id IS NULL", f.Name).
-			Attrs(f).
+			Assign(f).
 			FirstOrCreate(&f).Error; err != nil {
 			return nil, fmt.Errorf("seed food %q: %w", f.Name, err)
 		}

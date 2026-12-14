@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ApiError, errorMessage } from '../api/client';
 import { getDailySummary, type DailySummary, type MealType } from '../api/tracker';
 import { useAuth } from '../auth/context';
+import { HealthSpanMetrics } from '../components/HealthSpanMetrics';
 import { MacroDials } from '../components/MacroDials';
 import { WeeklyCalories } from '../components/WeeklyCalories';
 import { WeightProgress } from '../components/WeightProgress';
@@ -131,6 +132,8 @@ export function TodayPage() {
           ))}
         </div>
       </section>
+
+      <HealthSpanMetrics key={`${day}-${reloads}`} day={day} />
 
       <section aria-label="Foods added">
         <div className="section-head"><h2>Foods added</h2><span className="range-label">{title}</span></div>

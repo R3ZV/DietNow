@@ -26,6 +26,7 @@ type Micros struct {
 	SugarG      float64 `json:"sugarG"`
 	SodiumMG    float64 `json:"sodiumMg"`
 	PotassiumMG float64 `json:"potassiumMg"`
+	MagnesiumMG float64 `json:"magnesiumMg"`
 	CalciumMG   float64 `json:"calciumMg"`
 	IronMG      float64 `json:"ironMg"`
 	VitaminAUG  float64 `json:"vitaminAUg"`
