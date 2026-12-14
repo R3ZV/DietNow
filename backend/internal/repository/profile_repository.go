@@ -18,6 +18,13 @@ func NewProfileRepository(db *gorm.DB) *ProfileRepository {
 	return &ProfileRepository{db: db}
 }
 
+// Exists checks whether this account has finished onboarding.
+func (r *ProfileRepository) Exists(ctx context.Context, userID uint) (bool, error) {
+	var count int64
+	err := r.db.WithContext(ctx).Model(&models.UserProfile{}).Scopes(OwnedBy(userID)).Count(&count).Error
+	return count != 0, err
+}
+
 // Get returns the user's profile, or ErrNotFound if onboarding is not done.
 func (r *ProfileRepository) Get(ctx context.Context, userID uint) (models.UserProfile, error) {
 	var p models.UserProfile
@@ -41,7 +48,7 @@ func (r *ProfileRepository) Upsert(ctx context.Context, userID uint, p *models.U
 			Columns: []clause.Column{{Name: "user_id"}},
 			DoUpdates: clause.AssignmentColumns([]string{
 				"gender", "birth_date", "height_cm", "current_weight_kg", "target_weight_kg",
-				"activity_level", "goal", "timeframe_weeks", "timezone",
+				"activity_level", "diet_preference", "goal", "timeframe_weeks", "timezone",
 				"bmr", "tdee", "weekly_rate_kg", "daily_adjustment_kcal",
 				"target_calories", "target_protein_g", "target_carbs_g", "target_fat_g", "updated_at",
 			}),

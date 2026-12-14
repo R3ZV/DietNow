@@ -23,6 +23,7 @@ type UserProfile struct {
 	CurrentWeightKG  float64       `gorm:"not null" json:"currentWeightKg"`
 	TargetWeightKG   float64       `json:"targetWeightKg"`
 	ActivityLevel    ActivityLevel `gorm:"size:16;not null" json:"activityLevel"`
+	DietPreference   string        `gorm:"size:16;not null;default:''" json:"dietPreference"`
 	Goal             Goal          `gorm:"size:16;not null" json:"goal"`
 	// TimeframeWeeks is how long the user gives themselves to reach
 	// TargetWeightKG (US-03). Zero for a maintenance goal.

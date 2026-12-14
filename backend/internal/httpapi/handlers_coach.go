@@ -96,6 +96,9 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	system := coach.SystemPrompt + "\n" + dayContext(day)
+	if day.dietPreference == "vegetarian" {
+		system += "\nThe user is vegetarian. All food and recipe recommendations must exclude meat and fish."
+	}
 	msgs := make([]coach.Message, 1, len(history)+2) // [0] is the system message, set below
 	var cards []string
 	for _, m := range history {
@@ -139,6 +142,9 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 
 	// A step that cannot be sent is dropped: a gone client fails the next text.
 	turn := &coachTurn{s: s, userID: user.ID, question: question, onStep: func(st step) { _ = send("tool", st) }}
+	if day.dietPreference == "vegetarian" {
+		turn.foodFilter.Tags = []repository.DietTag{repository.TagVegetarian}
+	}
 	if day.Remaining != nil {
 		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
 	}

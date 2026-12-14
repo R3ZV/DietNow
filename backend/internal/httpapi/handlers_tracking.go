@@ -219,6 +219,7 @@ type mealSection struct {
 }
 
 type dailySummary struct {
+	dietPreference   string           // profile context for Coach
 	AccountCreatedOn models.LocalDate `json:"accountCreatedOn"`
 	WeightKG         *float64         `json:"weightKg"` // null when no weigh-in for this day
 	Date             models.LocalDate `json:"date"`
@@ -297,7 +298,7 @@ func (s *server) loadSummary(ctx context.Context, user models.User, rawDate stri
 	if err != nil {
 		return dailySummary{}, fmt.Errorf("load daily weight: %w", err)
 	}
-	out := dailySummary{AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
+	out := dailySummary{dietPreference: profile.DietPreference, AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
 	if len(weights) > 0 {
 		out.WeightKG = &weights[0].WeightKG
 	}

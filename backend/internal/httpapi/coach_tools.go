@@ -17,6 +17,7 @@ import (
 	"github.com/dietnow/backend/internal/coach"
 	"github.com/dietnow/backend/internal/models"
 	"github.com/dietnow/backend/internal/nutrition"
+	"github.com/dietnow/backend/internal/repository"
 )
 
 // coachTools are offered on every question; the model decides if it needs them.
@@ -51,8 +52,9 @@ const foodSearchLimit = 8
 // invents food ids. Search applies the user's food visibility, so found foods
 // are always ones the user may see.
 type coachTurn struct {
-	s      *server
-	userID uint
+	foodFilter repository.FoodFilter
+	s          *server
+	userID     uint
 	// question is the user's latest message, trimmed: a fridge recipe's
 	// onHand foods must be in it (US-17).
 	question string
@@ -133,7 +135,7 @@ func (t *coachTurn) searchFoods(ctx context.Context, args string) (string, int) 
 	// The typo-tolerant search always returns its closest foods, related or
 	// not, and the model takes beef for berries. So fetch extra and keep only
 	// names with every query word in them.
-	foods, err := t.s.foods.Search(ctx, t.userID, in.Query, 3*foodSearchLimit)
+	foods, err := t.s.foods.SearchFiltered(ctx, t.userID, in.Query, 3*foodSearchLimit, t.foodFilter)
 	if err != nil {
 		t.s.log.Error("coach search foods", "err", err)
 		return "Error: the food search failed.", 0

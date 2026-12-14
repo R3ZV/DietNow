@@ -130,7 +130,7 @@ it('saves a new bulk target with a derived timeframe', async () => {
 it('shows the onboarding intake when the user has no profile yet', async () => {
   mockApi(null);
   render();
-  expect(await screen.findByRole('button', { name: 'Save profile' })).toBeInTheDocument();
+  expect(await screen.findByTestId('current-path')).toHaveTextContent('/onboarding');
 });
 
 it('shows server field errors next to the field', async () => {

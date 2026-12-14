@@ -113,12 +113,12 @@ describe('today screen (issue #58)', () => {
     expect(await screen.findByRole('button', { name: 'Previous day' })).toBeDisabled();
   });
 
-  it('links to the profile instead of a budget when no plan is set yet', async () => {
+  it('shows consumption without a budget prompt when targets are unavailable', async () => {
     mockFetch(200, { ...summary('2026-11-16'), targets: null, remaining: null });
     renderPage('/', <TodayPage />);
 
     const hero = await screen.findByRole('region', { name: 'Calories' });
-    expect(within(hero).getByRole('link', { name: 'Complete your profile' })).toHaveAttribute('href', '/profile');
+    expect(hero).not.toHaveTextContent(/complete your profile|daily budget/i);
     expect(within(screen.getByRole('group', { name: 'Macros' })).getAllByText('—')).toHaveLength(3); // dials without targets
     const week = screen.getByRole('region', { name: 'Calories this week' });
     expect(within(week).queryByText(/goal/)).not.toBeInTheDocument(); // no dashed goal line

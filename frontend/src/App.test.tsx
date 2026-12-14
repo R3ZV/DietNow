@@ -1,4 +1,4 @@
-import { screen, within, waitFor } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { mockFetch, renderAt } from './test/helpers';
 
 /**
@@ -26,7 +26,7 @@ describe('app routing and layout', () => {
 
     renderAt('/');
 
-    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument();
+    expect(await screen.findByRole('navigation', { name: 'Main' })).toBeInTheDocument();
     // Wait for the loaded screen: the "Today" heading also exists in the loading state.
     expect(await screen.findByRole('region', { name: 'Calories' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
@@ -50,13 +50,11 @@ describe('app routing and layout', () => {
     ['/profile', /settings/i, 'Settings'],
   ])('routes %s to its page and marks its tab current', async (path, heading, tab) => {
     mockFetch(404, { error: { code: 'not_found' } });
-    if (path === '/profile') mockFetch(404, { error: { code: 'profile_not_found' } });
     renderAt(path);
-    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
     expect(nav.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/', '/chat', '/add', '/favorites', '/profile']);
     expect(nav.getByRole('link', { current: 'page' })).toHaveAccessibleName(tab);
-    if (path === '/profile') await waitFor(() => expect(screen.getByRole('button', { name: 'Save profile' })).toBeInTheDocument());
   });
 
   it('keeps the daily tracker reachable for meal editing', async () => {
@@ -92,7 +90,7 @@ describe('app routing and layout', () => {
   it('renders a not-found page for unknown routes', async () => {
     mockFetch(401, {});
     renderAt('/nope');
-    expect(screen.getByRole('heading', { level: 1, name: /page not found/i })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: /page not found/i })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeVisible();
   });
 });

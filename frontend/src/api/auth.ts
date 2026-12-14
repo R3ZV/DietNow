@@ -13,6 +13,7 @@ export interface Credentials {
 }
 
 export interface AuthResponse {
+  needsOnboarding: boolean;
   user: { id: number; email: string; displayName: string; createdAt?: string };
   /** When the session expires (RFC 3339). */
   expiresAt: string;

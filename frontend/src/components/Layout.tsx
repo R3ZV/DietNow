@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/context';
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
 
 const tabs = [
   { to: '/', label: 'Stats', icon: 'M3 20h18M6 17v-6m6 6V4m6 13V8' },
@@ -10,6 +11,9 @@ const tabs = [
 
 export function Layout() {
   const { pathname } = useLocation();
+  const { session, loading } = useAuth();
+  if (loading) return <main><p role="status">Loading…</p></main>;
+  if (session?.needsOnboarding) return <Navigate to="/onboarding" replace />;
   return (
     <div className="app-shell">
       <main className="app-main" key={pathname}><Outlet /></main>

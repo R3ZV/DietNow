@@ -1,4 +1,4 @@
-/** Profile form pieces shared by onboarding (ProfilePage) and Settings (US-20). */
+/** Profile form pieces shared by onboarding and Settings (US-20). */
 
 export type Goal = 'bulk' | 'cut' | 'maintain';
 
@@ -6,8 +6,16 @@ export type Goal = 'bulk' | 'cut' | 'maintain';
 export interface Profile {
   gender: string; birthDate: string; heightCm: number; currentWeightKg: number; activityLevel: string;
   goal: Goal; targetWeightKg: number; timeframeWeeks: number; timezone: string;
+  dietPreference?: string;
   weeklyRateKg: number; tdee?: number; dailyAdjustmentKcal?: number; targetCalories?: number;
 }
+
+export const dietPresets = [
+  ['high-protein', 'High-protein', '35% protein · 40% carbs · 25% fat'],
+  ['balanced', 'Balanced', '25% protein · 45% carbs · 30% fat'],
+  ['vegetarian', 'Vegetarian', 'Protein from dairy, eggs, legumes'],
+  ['low-carb', 'Low-carb', '30% protein · 20% carbs · 50% fat'],
+];
 
 export const activities = [['sedentary', 'Sedentary'], ['light', 'Lightly active'], ['moderate', 'Moderately active'], ['very', 'Very active'], ['extra', 'Extra active']];
 export const goalLabels: Record<Goal, string> = { bulk: 'Bulk', cut: 'Cut', maintain: 'Maintain' };
@@ -22,10 +30,20 @@ export function deduceGoal(currentKg: number, targetKg: number): Goal {
 /** Age in whole years on `today`, or NaN for an unparseable date. */
 function ageOn(birthDate: string, today = new Date()) {
   const birth = new Date(`${birthDate}T00:00:00`);
-  if (!birthDate || Number.isNaN(birth.getTime())) return NaN;
+  if (Number.isNaN(birth.getTime())) return NaN;
   let age = today.getFullYear() - birth.getFullYear();
   if (today.getMonth() < birth.getMonth() || (today.getMonth() === birth.getMonth() && today.getDate() < birth.getDate())) age--;
   return age;
+}
+
+/** Parse the onboarding birthday format without allowing Date to normalize invalid days. */
+export function parseBirthday(value: string) {
+  const match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value);
+  if (!match) return null;
+  const [, dayText, monthText, yearText] = match;
+  const day = Number(dayText), month = Number(monthText), year = Number(yearText);
+  const date = new Date(year, month - 1, day);
+  return year >= 1000 && date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
 }
 
 const outside = (raw: string, min: number, max: number) => !raw || !(Number(raw) >= min && Number(raw) <= max);

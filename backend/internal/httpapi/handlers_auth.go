@@ -17,8 +17,9 @@ type credentials struct {
 }
 
 type authResponse struct {
-	User      models.User `json:"user"`
-	ExpiresAt string      `json:"expiresAt"`
+	NeedsOnboarding bool        `json:"needsOnboarding"`
+	User            models.User `json:"user"`
+	ExpiresAt       string      `json:"expiresAt"`
 }
 
 // POST /api/auth/register
@@ -73,7 +74,7 @@ func (s *server) startSession(w http.ResponseWriter, r *http.Request, user model
 	}
 	s.auth.SetSessionCookie(w, token, sess.ExpiresAt)
 	w.Header().Set("Cache-Control", "no-store")
-	WriteJSON(w, status, authResponse{User: user, ExpiresAt: sess.ExpiresAt.UTC().Format(time.RFC3339)})
+	s.writeSession(w, r, status, user, sess.ExpiresAt)
 }
 
 // POST /api/auth/logout
@@ -90,7 +91,20 @@ func (s *server) logout(w http.ResponseWriter, r *http.Request) {
 func (s *server) me(w http.ResponseWriter, r *http.Request) {
 	user, _ := auth.UserFrom(r.Context())
 	sess, _ := auth.SessionFrom(r.Context())
-	WriteJSON(w, http.StatusOK, authResponse{User: user, ExpiresAt: sess.ExpiresAt.UTC().Format(time.RFC3339)})
+	s.writeSession(w, r, http.StatusOK, user, sess.ExpiresAt)
+}
+
+func (s *server) writeSession(w http.ResponseWriter, r *http.Request, status int, user models.User, expires time.Time) {
+	hasProfile := false
+	if status != http.StatusCreated {
+		var err error
+		hasProfile, err = s.profiles.Exists(r.Context(), user.ID)
+		if err != nil {
+			s.internalError(w, "check onboarding status", err)
+			return
+		}
+	}
+	WriteJSON(w, status, authResponse{NeedsOnboarding: !hasProfile, User: user, ExpiresAt: expires.UTC().Format(time.RFC3339)})
 }
 
 func clientIP(r *http.Request) string {

@@ -14,6 +14,7 @@ import (
 
 // profileRequest is the biometric intake + goal form (US-01..US-03).
 type profileRequest struct {
+	DietPreference  *string              `json:"dietPreference"`
 	Gender          models.Gender        `json:"gender"`
 	BirthDate       string               `json:"birthDate"` // YYYY-MM-DD
 	HeightCM        float64              `json:"heightCm"`
@@ -72,14 +73,26 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 		fields["birthDate"] = "required, format YYYY-MM-DD"
 	}
 
-	// Settings (US-20) omits the goal: it follows from current vs target
-	// weight. Onboarding still sends one, which Validate checks against the
-	// target (US-02 scenario 2).
+	// Onboarding and Settings both derive the goal from the two weights.
 	if in.Goal == "" && in.TargetWeightKG > 0 {
 		in.Goal = nutrition.DeduceGoal(in.CurrentWeightKG, in.TargetWeightKG)
 	}
 
+	// Older clients omit the preference on profile edits.
+	var diet string
+	if in.DietPreference != nil {
+		diet = *in.DietPreference
+	} else {
+		existing, err := s.profiles.Get(r.Context(), user.ID)
+		if err != nil && !errors.Is(err, repository.ErrNotFound) {
+			s.internalError(w, "read diet preference", err)
+			return
+		}
+		diet = existing.DietPreference
+	}
+
 	calc := nutrition.Input{
+		DietPreference:  diet,
 		Gender:          in.Gender,
 		HeightCM:        in.HeightCM,
 		CurrentWeightKG: in.CurrentWeightKG,
@@ -114,6 +127,7 @@ func (s *server) putProfile(w http.ResponseWriter, r *http.Request) {
 	}
 
 	p := models.UserProfile{
+		DietPreference:      calc.DietPreference,
 		Gender:              calc.Gender,
 		BirthDate:           birth,
 		HeightCM:            calc.HeightCM,

@@ -458,3 +458,47 @@ func TestProfileSettingsRecalibration(t *testing.T) {
 		t.Errorf("deduced cut: %v", p)
 	}
 }
+
+func TestOnboardingCompletionAndDiet(t *testing.T) {
+	e := setup(t)
+	c := e.newClient()
+	email := e.uniqueEmail("questionnaire")
+	credentials := map[string]string{"email": email, "password": testPassword}
+	checkSession := func(method, path string, body any, status int, needsOnboarding bool) {
+		t.Helper()
+		res, got := c.do(method, path, body)
+		expectStatus(t, res, status, got)
+		if got["needsOnboarding"] != needsOnboarding {
+			t.Fatalf("%s needsOnboarding = %v", path, got["needsOnboarding"])
+		}
+	}
+	checkSession("POST", "/api/auth/register", credentials, 201, true)
+	checkSession("GET", "/api/auth/me", nil, 200, true)
+	checkSession("POST", "/api/auth/login", credentials, 200, true)
+	intake := with(validProfile(), "goal", nil, "dietPreference", "unknown")
+	res, got := c.do("PUT", "/api/profile", intake)
+	expectStatus(t, res, 400, got)
+	checkSession("GET", "/api/auth/me", nil, 200, true)
+	intake["dietPreference"] = "low-carb"
+	res, got = c.do("PUT", "/api/profile", intake)
+	expectStatus(t, res, 200, got)
+	checkSession("GET", "/api/auth/me", nil, 200, false)
+	checkSession("POST", "/api/auth/login", credentials, 200, false)
+	// Simulate an older Settings client that only edits biometrics.
+	delete(intake, "dietPreference")
+	intake["heightCm"] = 185
+	res, got = c.do("PUT", "/api/profile", intake)
+	expectStatus(t, res, 200, got)
+	res, got = c.do("GET", "/api/profile", nil)
+	expectStatus(t, res, 200, got)
+	profile := got["profile"].(map[string]any)
+	if profile["dietPreference"] != "low-carb" || profile["goal"] != "bulk" {
+		t.Fatalf("saved profile: %v", profile)
+	}
+	res, got = c.do("GET", "/api/daily-summary", nil)
+	expectStatus(t, res, 200, got)
+	kcal := num(got, "targets", "caloriesKcal")
+	if math.Abs(num(got, "targets", "carbsG")-kcal*.20/4) > .05 {
+		t.Fatalf("unexpected daily targets %v", got["targets"])
+	}
+}
