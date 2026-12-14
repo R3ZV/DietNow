@@ -19,19 +19,19 @@ describe('register page (US-19 scenario 1)', () => {
     expect(fetchMock).not.toHaveBeenCalledWith('/api/auth/register', expect.anything());
   });
 
-  it('creates the account and opens the daily tracker', async () => {
+  it('creates the account with credentials alone and opens profile setup', async () => {
     const fetchMock = mockFetch(201, {
       user: { id: 1, email: 'ana@example.com', displayName: '' },
       expiresAt: '2026-11-23T18:00:00Z',
     });
     renderPage('/register', <RegisterPage />);
 
-    fireEvent.change(screen.getByLabelText(/Starting weight/), { target: { value: '75.6' } });
+    expect(screen.queryByLabelText(/weight/i)).not.toBeInTheDocument();
     submitRegistration('ana@example.com', 'secret123');
 
-    expect(await screen.findByTestId('current-path')).toHaveTextContent('/tracker');
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/profile');
     expect(fetchMock).toHaveBeenCalledWith('/api/auth/register', expect.objectContaining({
-      body: JSON.stringify({ email: 'ana@example.com', password: 'secret123', startingWeightKg: 75.6 }),
+      body: JSON.stringify({ email: 'ana@example.com', password: 'secret123' }),
     }));
   });
 

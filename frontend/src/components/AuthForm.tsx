@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react';
 import './AuthForm.css';
-import { Navigate, NavLink, useNavigate } from 'react-router-dom';
+import { Navigate, NavLink } from 'react-router-dom';
 import { useAuth } from '../auth/context';
 import type { AuthResponse, Credentials } from '../api/auth';
 import { errorMessage } from '../api/client';
 
 interface AuthFormProps {
   submitLabel: string;
+  successPath: string;
   /** Tells password managers whether to suggest a new password or fill the saved one. */
   passwordAutoComplete: 'new-password' | 'current-password';
   /** Returns a message to show instead of submitting, or null when the input is acceptable. */
@@ -17,13 +18,10 @@ interface AuthFormProps {
 
 /**
  * Email + password form shared by the login and registration pages (US-19).
- * On success it opens the daily tracker; on failure it shows why.
  */
-export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }: AuthFormProps) {
-  const navigate = useNavigate();
+export function AuthForm({ submitLabel, successPath, passwordAutoComplete, validate, submit }: AuthFormProps) {
   const { session, setSession } = useAuth();
   const [email, setEmail] = useState('');
-  const [startingWeight, setStartingWeight] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -38,15 +36,14 @@ export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }
     setError(null);
     setPending(true);
     try {
-      setSession(await submit({ email, password, ...(startingWeight && passwordAutoComplete === 'new-password' ? { startingWeightKg: Number(startingWeight) } : {}) }));
-      navigate('/tracker');
+      setSession(await submit({ email, password }));
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
     }
   }
 
-  if (session) return <Navigate to="/tracker" replace />;
+  if (session) return <Navigate to={pending ? successPath : '/tracker'} replace />;
 
   return (
     <main className="auth-screen">
@@ -83,12 +80,6 @@ export function AuthForm({ submitLabel, passwordAutoComplete, validate, submit }
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {passwordAutoComplete === 'new-password' && <label>
-          Starting weight (kg, optional)
-          <input type="number" min="30" max="300" step="0.1" value={startingWeight}
-            onChange={event => setStartingWeight(event.target.value)} />
-          <small>Sets the baseline on your weight chart.</small>
-        </label>}
         {error && (
           <p role="alert" className="status-error">
             {error}
