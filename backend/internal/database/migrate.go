@@ -14,6 +14,7 @@ var AllModels = []any{
 	&models.User{},
 	&models.UserProfile{},
 	&models.Food{},
+	&models.FavoriteFood{},
 	&models.WeightLog{},
 	&models.MealEntry{},
 	&models.Session{},

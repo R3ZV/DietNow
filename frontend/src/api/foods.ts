@@ -4,6 +4,8 @@ import { apiFetch } from './client';
 export interface Food {
   id: number;
   name: string;
+  favorite?: boolean;
+  longevityScore?: number;
   /** USDA category, e.g. "Legumes and Legume Products"; absent for seeded and private foods. */
   foodCategory?: string;
   /** Per 100 g. */

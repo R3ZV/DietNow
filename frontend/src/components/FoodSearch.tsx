@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent } from 'react';
 import { errorMessage } from '../api/client';
 import { DEFAULT_FOOD_FILTERS, searchFoods, type Food, type FoodFilters } from '../api/foods';
 import { FoodFilterSheet } from './FoodFilterSheet';
+import { FoodResultRow } from './FoodResultRow';
+import { useFoodFavorites } from './useFoodFavorites';
 import { activeFilterCount, loadFoodFilters, saveFoodFilters } from './foodFilters';
 import './FoodSearch.css';
 
@@ -23,6 +25,7 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
   const latestRequest = useRef(0);
   const filterButton = useRef<HTMLButtonElement>(null);
   const activeCount = activeFilterCount(filters);
+  const favorites = useFoodFavorites();
 
   async function runSearch(text: string, withFilters: FoodFilters) {
     const request = ++latestRequest.current;
@@ -58,12 +61,13 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
   }
 
   return (
-    <div>
-      <form className="form" onSubmit={handleSubmit}>
-        <label>
-          Search food
+    <div className="food-search">
+      <form className="food-search-bar" onSubmit={handleSubmit} role="search" aria-label="Food catalog">
+        <label className="food-search-input">
+          <span className="food-sr-only">Search food</span>
           <input
             type="search"
+            placeholder="Search foods…"
             required
             minLength={2}
             maxLength={100}
@@ -71,22 +75,30 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </label>
+        <button type="submit" className="food-search-submit" disabled={pending} aria-label="Search" title="Search">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" />
+          </svg>
+        </button>
         <button
           ref={filterButton}
           type="button"
           aria-haspopup="dialog"
           aria-label={activeCount === 0 ? 'Filters' : `Filters (${activeCount} active)`}
           className={'filter-btn' + (activeCount > 0 ? ' has-filters' : '')}
+          title="Filters"
           onClick={() => setFiltersOpen(true)}
         >
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
             <path d="M3 5h18M6 12h12M10 19h4" />
           </svg>
-        </button>
-        <button type="submit" disabled={pending}>
-          Search
+          {activeCount > 0 && <span className="food-filter-count" aria-hidden="true">{activeCount}</span>}
         </button>
       </form>
+      <div className="food-search-chips" role="group" aria-label="Suggested searches">
+        {['Oats', 'Whey', 'Greek yogurt', 'Rice'].map((text) => <button key={text} type="button"
+          onClick={() => { setQuery(text); void runSearch(text, filters); }}>{text}</button>)}
+      </div>
       {filtersOpen && (
         <FoodFilterSheet
           value={filters}
@@ -100,21 +112,25 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
           {error}
         </p>
       )}
+      {favorites.error && <p role="alert" className="status-error">{favorites.error}</p>}
+      <p className="food-sr-only" role="status">{favorites.notice}</p>
+      <div className="food-search-caption" role="status">
+        <span>{pending ? 'Searching…' : foods ? `${foods.length} ${foods.length === 1 ? 'result' : 'results'}` : 'Find your next food'}</span>
+        {foods && foods.length > 0 && <span>Per 100 g</span>}
+      </div>
+      {foods === null && !pending && <div className="food-search-empty">
+        <p>What’s on your plate?</p>
+        <span>Search for a food or try a suggestion above. Tap a result to choose your portion.</span>
+      </div>}
       {foods?.length === 0 && (
         <p className="muted">{activeCount > 0 ? 'No foods match your filters.' : 'No foods found.'}</p>
       )}
-      <ul>
-        {foods?.map((food) => {
-          const n = food.nutrition;
-          return (
-            <li key={food.id}>
-              <button type="button" onClick={() => onSelect(food)}>
-                {`${food.name}: ${n.caloriesKcal} kcal, ${n.proteinG} g protein, ${n.carbsG} g carbs, ${n.fatG} g fat per 100 g`}
-              </button>
-            </li>
-          );
-        })}
+      <ul className="food-results" aria-label="Food results" aria-busy={pending}>
+        {foods?.map((food) => <FoodResultRow key={food.id} food={food}
+          favorite={favorites.isFavorite(food)} pending={favorites.pending.includes(food.id)}
+          onFavorite={() => void favorites.toggle(food)} onSelect={() => onSelect(food)} />)}
       </ul>
+      {!!foods?.length && <p className="food-search-footnote">Longevity scores 0–100 · Tap ♡ to save a food to Favorites.</p>}
     </div>
   );
 }

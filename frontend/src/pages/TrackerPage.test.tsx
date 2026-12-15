@@ -144,9 +144,9 @@ describe('adding food from the tracker (US-09)', () => {
     fireEvent.click(within(lunch).getByRole('button', { name: 'Search' }));
 
     expect(
-      await within(lunch).findByText(
-        'Chicken Breast, cooked: 165 kcal, 31 g protein, 0 g carbs, 3.6 g fat per 100 g',
-      ),
+      await within(lunch).findByRole('button', {
+        name: 'Chicken Breast, cooked: 165 kcal, 31 g protein, 0 g carbs, 3.6 g fat per 100 g',
+      }),
     ).toBeInTheDocument();
     // Only the tapped meal gets a search box.
     expect(screen.getAllByLabelText('Search food')).toHaveLength(1);
