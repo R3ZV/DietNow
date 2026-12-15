@@ -123,6 +123,9 @@ reported as `404`.
 | `PUT /api/profile` | `{gender, birthDate, heightCm, currentWeightKg, activityLevel, goal, targetWeightKg?, timezone?}` | `200 {profile, warnings}` — profile includes `bmr`, `tdee`, `weeklyRateKg` (fixed: +0.25 bulk, −0.5 cut), `timeframeWeeks` (derived from the weight difference; a sent value is ignored), `dailyAdjustmentKcal`, `targetCalories`, `targetProteinG/CarbsG/FatG` | US-01…06, US-20 |
 | `GET /api/profile` | – | `200 {profile, warnings: []}`, `404 profile_not_found` before onboarding | US-01…06 |
 | `GET /api/foods` | `?q=<2-100 chars>&limit=1..100&sort=relevance\|protein\|calories&tags=high-protein,vegetarian,low-fat,low-carb&maxKcal=1..1000` | `200 {foods}` — global + own private foods, nutrition per 100 g, `foodCategory` for USDA foods. Tags AND together; `maxKcal` keeps foods strictly below it; `sort` orders within each relevance tier (protein most first, calories fewest first). Every invalid parameter is reported in one `400 validation_failed` | US-09, #62 |
+| `GET /api/favorites/foods` | – | `200 {foods}` — saved foods for the signed-in account, newest first; hidden/deleted foods excluded | #64 (food-search subset) |
+| `PUT /api/favorites/foods/{id}` | – | `200 {foodId, favorite: true}` — idempotent save of a visible food; `404 food_not_found` otherwise | #64 (food-search subset) |
+| `DELETE /api/favorites/foods/{id}` | – | `200 {foodId, favorite: false}` — idempotent removal scoped to the signed-in account | #64 (food-search subset) |
 | `POST /api/meals` | `{date, mealType, foodId, grams}` (`0 < grams ≤ 2000`) | `201` entry with scaled, frozen `nutrition` | US-10 |
 | `GET /api/meals` | `?date=YYYY-MM-DD` | `200 {date, entries}` | US-08 |
 | `DELETE /api/meals/{id}` | – | `204` | US-10 |
@@ -130,6 +133,13 @@ reported as `404`.
 | `PUT /api/weights/{date}` | `{weightKg}` (30–300 kg, at most one decimal) | `204`; replaces the caller's weigh-in for that day, exposed as `weightKg` in the daily summary | US-12 |
 | `GET /api/weights` | `?from=&to=` | `200 {entries}` | US-12 |
 | `GET /api/healthspan` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, foodsLogged, defaultDashboard, metrics, gaps, compliance, week}`; per-day consumed vs target for the health-span nutrients, gaps sorted by shortfall, and 7-day averages whose `note` flags nutrients low or high this week | US-21 |
+
+Search and favorite food responses include `favorite` (the caller's saved state)
+and `longevityScore` (0–100 from the existing scoring engine). Favorite foods
+persist in `favorite_foods`, keyed by `(user_id, food_id)`; normal startup
+AutoMigrate creates the table. The Favorites tab also retains saved Coach recipes.
+Meal favorites, quick-add, and save controls on other surfaces remain outside
+this food-search implementation of #64.
 
 **Calorie engine** (`backend/internal/nutrition`): Mifflin-St Jeor BMR, TDEE
 multipliers 1.2 / 1.375 / 1.55 / 1.725 / 1.9, a bulk surplus of 5600 kcal per kg

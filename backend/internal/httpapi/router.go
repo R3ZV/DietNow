@@ -69,14 +69,15 @@ func NewRouter(d Deps) http.Handler {
 
 // server holds the per-feature repositories used by the handlers.
 type server struct {
-	log      *slog.Logger
-	auth     *auth.Service
-	profiles *repository.ProfileRepository
-	foods    *repository.FoodRepository
-	meals    *repository.MealEntryRepository
-	weights  *repository.WeightLogRepository
-	chats    *repository.ChatMessageRepository
-	coach    coach.Model
+	log       *slog.Logger
+	auth      *auth.Service
+	profiles  *repository.ProfileRepository
+	foods     *repository.FoodRepository
+	favorites *repository.FavoriteFoodRepository
+	meals     *repository.MealEntryRepository
+	weights   *repository.WeightLogRepository
+	chats     *repository.ChatMessageRepository
+	coach     coach.Model
 }
 
 func registerAppRoutes(mux *http.ServeMux, d Deps) {
@@ -84,6 +85,7 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	if d.DB != nil {
 		s.profiles = repository.NewProfileRepository(d.DB)
 		s.foods = repository.NewFoodRepository(d.DB)
+		s.favorites = repository.NewFavoriteFoodRepository(d.DB)
 		s.meals = repository.NewMealEntryRepository(d.DB)
 		s.weights = repository.NewWeightLogRepository(d.DB)
 		s.chats = repository.NewChatMessageRepository(d.DB)
@@ -114,6 +116,9 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 
 	// Food lookup (US-09).
 	route("GET /api/foods", s.searchFoods, true)
+	route("GET /api/favorites/foods", s.listFavoriteFoods, true)
+	route("PUT /api/favorites/foods/{id}", s.saveFavoriteFood, true)
+	route("DELETE /api/favorites/foods/{id}", s.saveFavoriteFood, true)
 
 	// Portion logging and daily totals (US-08, US-10, US-11).
 	route("GET /api/meals", s.listMeals, true)

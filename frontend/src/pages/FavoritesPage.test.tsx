@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { vi } from 'vitest';
 import { renderPage } from '../test/helpers';
 import { FavoritesPage } from './FavoritesPage';
@@ -9,7 +9,7 @@ const json = (status: number, body: unknown) =>
 /** Answers GET /api/coach/saved with `status` and `body`. */
 function mockSaved(status: number, body: unknown) {
   vi.stubGlobal('fetch', vi.fn(async (url: string) =>
-    url === '/api/coach/saved' ? json(status, body) : json(401, { error: { code: 'unauthorized' } })));
+    url === '/api/coach/saved' ? json(status, body) : url === '/api/favorites/foods' ? json(200, { foods: [] }) : json(401, { error: { code: 'unauthorized' } })));
 }
 
 const saved = (id: number, name: string) => ({
@@ -21,6 +21,27 @@ const saved = (id: number, name: string) => ({
 });
 
 describe('Favorites (US-16, issue #79)', () => {
+  it('lists saved search foods alongside recipes and removes them after confirmation from the server', async () => {
+    const food = { id: 3, name: 'Chicken breast', favorite: true, longevityScore: 88,
+      nutrition: { caloriesKcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 } };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/favorites/foods') return json(200, { foods: [food] });
+      if (url === '/api/favorites/foods/3') return json(200, { foodId: 3, favorite: false });
+      if (url === '/api/coach/saved') return json(200, { messages: [saved(5, 'Oat bowl')] });
+      return json(401, { error: { code: 'unauthorized' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage('/favorites', <FavoritesPage />);
+    const foods = within(screen.getByRole('region', { name: 'Saved foods' }));
+    const heart = await foods.findByRole('button', { name: 'Favorite Chicken breast', pressed: true });
+    expect(foods.getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: 'Oat bowl' })).toBeInTheDocument();
+    fireEvent.click(heart);
+    await waitFor(() => expect(foods.queryByRole('button')).not.toBeInTheDocument());
+    expect(fetchMock).toHaveBeenCalledWith('/api/favorites/foods/3', expect.objectContaining({ method: 'DELETE' }));
+    expect(foods.getByText(/Tap the heart/)).toBeInTheDocument();
+  });
+
   it('lists the saved recipes as cards', async () => {
     mockSaved(200, { messages: [saved(5, 'Oat bowl'), saved(3, 'Tuna pasta')] });
     renderPage('/favorites', <FavoritesPage />);

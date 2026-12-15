@@ -47,10 +47,20 @@ func (s *server) searchFoods(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "search foods", err)
 		return
 	}
-	if foods == nil {
-		foods = []models.Food{}
+	ids := make([]uint, len(foods))
+	for i, food := range foods {
+		ids[i] = food.ID
 	}
-	WriteJSON(w, http.StatusOK, map[string]any{"foods": foods})
+	saved, err := s.favorites.SavedIDs(r.Context(), user.ID, ids)
+	if err != nil {
+		s.internalError(w, "load food favorites", err)
+		return
+	}
+	out := make([]foodSearchResult, 0, len(foods))
+	for _, food := range foods {
+		out = append(out, presentFood(food, saved[food.ID]))
+	}
+	WriteJSON(w, http.StatusOK, map[string]any{"foods": out})
 }
 
 // parseFoodFilter reads the optional sort, tags and maxKcal search parameters

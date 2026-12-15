@@ -107,12 +107,18 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   }
 
   if (addOnly) return <section>
-    <h1>Add food</h1>
+    <header className="add-food-header">
+      <h1>Add food</h1>
+      <button type="button" className="add-food-close" aria-label="Close add food" onClick={() => navigate('/')}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+      </button>
+    </header>
     {error && <p role="alert" className="status-error">{error}</p>}
     {summary && addingTo && <>
-      <label>Meal <select value={addingTo} onChange={(e) => setAddingTo(e.target.value as MealType)}>
+      <label className="add-food-meal">Meal <select value={addingTo} onChange={(e) => setAddingTo(e.target.value as MealType)}>
         {summary.meals.map(({ mealType }) => <option key={mealType} value={mealType}>{mealLabels[mealType]}</option>)}
       </select></label>
+      {picked && <button type="button" className="add-food-back" onClick={() => setPicked(null)}>‹ Back to search</button>}
       {foodPanel(addingTo, summary.date)}
     </>}
   </section>;
