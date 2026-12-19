@@ -61,7 +61,8 @@ export function scoreTier(score: number): ScoreTier {
   return 'red';
 }
 
-export const getFoodScore = (id: number) => apiFetch<FoodScore>(`/foods/${id}/score`);
+export const getFoodScore = (id: number, signal?: AbortSignal): Promise<FoodScore> =>
+  apiFetch<FoodScore>(`/foods/${id}/score`, { signal });
 
 export async function getFoodScores(ids: number[]): Promise<FoodScoreSummary[]> {
   if (ids.length === 0) return [];
