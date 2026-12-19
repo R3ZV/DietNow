@@ -3,6 +3,7 @@ import { errorMessage } from '../api/client';
 import { DEFAULT_FOOD_FILTERS, searchFoods, type Food, type FoodFilters } from '../api/foods';
 import { FoodFilterSheet } from './FoodFilterSheet';
 import { FoodResultRow } from './FoodResultRow';
+import { ScoreInsightModal } from './ScoreInsightModal';
 import { useFoodFavorites } from './useFoodFavorites';
 import { activeFilterCount, loadFoodFilters, saveFoodFilters } from './foodFilters';
 import './FoodSearch.css';
@@ -20,6 +21,7 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
   const [pending, setPending] = useState(false);
   const [filters, setFilters] = useState(loadFoodFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [insightFoodId, setInsightFoodId] = useState(0); // 0 = closed
   // The last query that returned results; applying filters searches it again.
   const [lastQuery, setLastQuery] = useState<string | null>(null);
   const latestRequest = useRef(0);
@@ -128,9 +130,11 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
       <ul className="food-results" aria-label="Food results" aria-busy={pending}>
         {foods?.map((food) => <FoodResultRow key={food.id} food={food}
           favorite={favorites.isFavorite(food)} pending={favorites.pending.includes(food.id)}
-          onFavorite={() => void favorites.toggle(food)} onSelect={() => onSelect(food)} />)}
+          onFavorite={() => void favorites.toggle(food)} onSelect={() => onSelect(food)}
+          onScore={() => setInsightFoodId(food.id)} />)}
       </ul>
       {!!foods?.length && <p className="food-search-footnote">Longevity scores 0–100 · Tap ♡ to save a food to Favorites.</p>}
+      {insightFoodId > 0 && <ScoreInsightModal key={insightFoodId} foodId={insightFoodId} onClose={() => setInsightFoodId(0)} />}
     </div>
   );
 }
