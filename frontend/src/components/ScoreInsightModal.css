@@ -1,0 +1,32 @@
+/* Score insight modal (#30): bottom sheet on mobile, same idiom as WeightSheet. */
+.insight-modal {
+  position: fixed;
+  inset: auto 0 0;
+  margin: 0 auto;
+  width: min(100%, 34rem);
+  max-width: 100%;
+  max-height: 90dvh;
+  padding: 0;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+.insight-modal::backdrop { background: rgb(0 0 0 / 65%); }
+/* Padding lives on the wrapper so clicks inside never target the dialog itself. */
+.insight-content { padding: 1rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+.insight-title-row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.insight-title-row h2 { margin: 0; font-size: 1.15rem; }
+.insight-close { border: 0; background: none; color: var(--muted); font-size: 1.1rem; cursor: pointer; }
+.insight-head { display: flex; align-items: center; gap: .75rem; margin-block: 1rem; }
+.score-badge.insight-score { min-width: 4.5rem; padding: .5rem .75rem; font-size: 2.25rem; border-radius: 1rem; }
+.insight-estimated { color: var(--muted); font-size: .85rem; border: 1px solid var(--border); border-radius: 1rem; padding: .1rem .6rem; }
+.insight-rows, .insight-tags { list-style: none; margin: 0; padding: 0; }
+.insight-rows li { display: flex; justify-content: space-between; padding-block: .35rem; border-bottom: 1px solid var(--border); }
+.insight-tags { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; font-size: .8rem; }
+.insight-tags li { border: 1px solid currentcolor; border-radius: 1rem; padding: .1rem .5rem; }
+.insight-pos { color: var(--accent); font-weight: 700; }
+.insight-neg { color: var(--danger); font-weight: 700; }
+.insight-note { color: var(--muted); margin-block: .75rem; }
+.insight-compare { display: flex; align-items: center; justify-content: space-between; margin: 0; color: var(--muted); }
+.insight-status { margin-block: 1rem; }

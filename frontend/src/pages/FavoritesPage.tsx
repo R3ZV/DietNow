@@ -6,6 +6,7 @@ import { RecipeCard } from '../components/RecipeCard';
 import { getFavoriteFoods } from '../api/favorites';
 import type { Food } from '../api/foods';
 import { FoodResultRow } from '../components/FoodResultRow';
+import { ScoreInsightModal } from '../components/ScoreInsightModal';
 import { useFoodFavorites } from '../components/useFoodFavorites';
 
 /** Saved search foods and Coach recipes (mock section 7). */
@@ -15,6 +16,7 @@ export function FavoritesPage() {
   const [error, setError] = useState<string | null>(null);
   const [foods, setFoods] = useState<Food[] | null>(null);
   const [foodError, setFoodError] = useState<string | null>(null);
+  const [insightFoodId, setInsightFoodId] = useState(0); // 0 = closed
   const favorites = useFoodFavorites();
 
   useEffect(() => {
@@ -59,7 +61,8 @@ export function FavoritesPage() {
         {visibleFoods?.length === 0 && <p className="muted">Tap the heart beside a search result to save a food here.</p>}
         <ul className="food-results">
           {visibleFoods?.map((food) => <FoodResultRow key={food.id} food={food} favorite
-            pending={favorites.pending.includes(food.id)} onFavorite={() => void favorites.toggle(food)} />)}
+            pending={favorites.pending.includes(food.id)} onFavorite={() => void favorites.toggle(food)}
+            onScore={() => setInsightFoodId(food.id)} />)}
         </ul>
       </section>
       <section className="favorite-recipes" aria-label="Saved recipes">
@@ -68,6 +71,7 @@ export function FavoritesPage() {
         {saved?.length === 0 && <p className="muted">Nothing saved yet. Tap Save on a recipe card in the Coach.</p>}
         {saved?.map((m) => m.recipe && <RecipeCard key={m.id} id={m.id} recipe={m.recipe} saved />)}
       </section>
+      {insightFoodId > 0 && <ScoreInsightModal key={insightFoodId} foodId={insightFoodId} onClose={() => setInsightFoodId(0)} />}
     </section>
   );
 }

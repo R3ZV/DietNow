@@ -21,6 +21,11 @@ const saved = (id: number, name: string) => ({
 });
 
 describe('Favorites (US-16, issue #79)', () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+
   it('lists saved search foods alongside recipes and removes them after confirmation from the server', async () => {
     const food = { id: 3, name: 'Chicken breast', favorite: true, longevityScore: 88,
       nutrition: { caloriesKcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 } };
@@ -34,7 +39,7 @@ describe('Favorites (US-16, issue #79)', () => {
     renderPage('/favorites', <FavoritesPage />);
     const foods = within(screen.getByRole('region', { name: 'Saved foods' }));
     const heart = await foods.findByRole('button', { name: 'Favorite Chicken breast', pressed: true });
-    expect(foods.getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(foods.getByRole('button', { name: 'Longevity score 88 — show breakdown' })).toBeInTheDocument();
     expect(await screen.findByRole('article', { name: 'Oat bowl' })).toBeInTheDocument();
     fireEvent.click(heart);
     await waitFor(() => expect(foods.queryByRole('button')).not.toBeInTheDocument());
@@ -64,5 +69,33 @@ describe('Favorites (US-16, issue #79)', () => {
     renderPage('/favorites', <FavoritesPage />);
 
     expect(await screen.findByTestId('current-path')).toHaveTextContent('/login');
+  });
+
+  it('opens the score insight modal from a favorite food badge and closes it', async () => {
+    const food = { id: 3, name: 'Chicken breast', favorite: true, longevityScore: 88,
+      nutrition: { caloriesKcal: 165, proteinG: 31, fatG: 3.6, carbsG: 0 } };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === '/api/favorites/foods') return json(200, { foods: [food] });
+      if (url === '/api/coach/saved') return json(200, { messages: [] });
+      if (url === '/api/foods/3/score') {
+        return json(200, {
+          foodId: 3, name: 'Chicken breast', score: 88, tier: 'green', source: 'curated',
+          components: [{ label: 'Lean protein', points: 88 }], tags: [], note: null, comparison: null,
+        });
+      }
+      return json(401, { error: { code: 'unauthorized' } });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderPage('/favorites', <FavoritesPage />);
+
+    const badge = await screen.findByRole('button', { name: 'Longevity score 88 — show breakdown' });
+    fireEvent.click(badge);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Chicken breast' })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith('/api/foods/3/score', expect.anything());
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

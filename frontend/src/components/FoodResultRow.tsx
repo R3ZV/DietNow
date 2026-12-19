@@ -4,12 +4,13 @@ import './FoodSearch.css';
 
 const amount = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
 
-export function FoodResultRow({ food, favorite, pending, onFavorite, onSelect }: {
+export function FoodResultRow({ food, favorite, pending, onFavorite, onSelect, onScore }: {
   food: Food;
   favorite: boolean;
   pending: boolean;
   onFavorite: () => void;
   onSelect?: () => void;
+  onScore?: () => void;
 }) {
   const n = food.nutrition;
   const details = <>
@@ -28,7 +29,7 @@ export function FoodResultRow({ food, favorite, pending, onFavorite, onSelect }:
       {details}
     </button> : <div className="food-result-main">{details}</div>}
     <div className="food-result-actions">
-      {food.longevityScore != null && <ScoreBadge score={food.longevityScore} />}
+      {food.longevityScore != null && <ScoreBadge score={food.longevityScore} onClick={onScore} />}
       <button type="button" className="food-favorite" aria-label={`Favorite ${food.name}`}
         title={favorite ? 'Remove from Favorites' : 'Save to Favorites'}
         aria-pressed={favorite} disabled={pending} onClick={onFavorite}>

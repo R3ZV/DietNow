@@ -16,6 +16,12 @@ function search(text: string) {
   fireEvent.click(screen.getByRole('button', { name: 'Search' }));
 }
 
+beforeAll(() => {
+  // jsdom does not implement native modal dialogs.
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+});
+
 describe('food search (US-09)', () => {
   it('lists matching foods with calories and macros per 100 g', async () => {
     const fetchMock = mockFetch(200, { foods: [chicken] });
@@ -63,7 +69,7 @@ describe('food favorites and search presentation', () => {
     render(<FoodSearch onSelect={onSelect} />);
     search('Chicken');
     const heart = await screen.findByRole('button', { name: `Favorite ${chicken.name}`, pressed: false });
-    expect(screen.getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(screen.getByLabelText('Longevity score 88 — show breakdown')).toBeInTheDocument();
 
     fireEvent.click(heart);
     await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'true'));
@@ -117,14 +123,35 @@ describe('food favorites and search presentation', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/foods?q=Oats', expect.anything());
     expect(screen.queryByRole('button', { name: /barcode/i })).not.toBeInTheDocument();
   });
+
+  it('opens and closes the score insight modal from a result badge', async () => {
+    mockFetch(200, { foods: [{ ...chicken, longevityScore: 88 }] });
+    render(<FoodSearch onSelect={vi.fn()} />);
+    search('Chicken');
+    const badge = await screen.findByRole('button', { name: 'Longevity score 88 — show breakdown' });
+
+    const scoreFetch = mockFetch(200, {
+      foodId: 3,
+      name: chicken.name,
+      score: 88,
+      tier: 'green',
+      source: 'curated',
+      components: [{ label: 'Lean protein', points: 88 }],
+      tags: [],
+      note: null,
+      comparison: null,
+    });
+    fireEvent.click(badge);
+
+    expect(await screen.findByRole('dialog', { name: chicken.name })).toBeInTheDocument();
+    expect(scoreFetch).toHaveBeenCalledWith('/api/foods/3/score', expect.anything());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
 });
 
 describe('search filters (#62)', () => {
-  beforeAll(() => {
-    // jsdom does not implement native modal dialogs.
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
-    HTMLDialogElement.prototype.close = function () { this.open = false; };
-  });
 
   const tofu = { id: 9, name: 'Tofu, firm', nutrition: { caloriesKcal: 90, proteinG: 17, carbsG: 2, fatG: 5 } };
   const tofuText = 'Tofu, firm: 90 kcal, 17 g protein, 2 g carbs, 5 g fat per 100 g';

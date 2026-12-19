@@ -16,6 +16,17 @@ describe('food scores API', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/foods/12/score', expect.anything());
   });
 
+  it('forwards an AbortSignal to fetch', async () => {
+    const fetchMock = mockFetch(200, { foodId: 12, score: 92 });
+    const controller = new AbortController();
+
+    expect(await getFoodScore(12, controller.signal)).toEqual({ foodId: 12, score: 92 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/api/foods/12/score',
+      expect.objectContaining({ signal: controller.signal }),
+    );
+  });
+
   it('loads a batch of scores and returns the list', async () => {
     const scores = [{ foodId: 3, score: 88, tier: 'green', source: 'curated', tags: [] }];
     const fetchMock = mockFetch(200, { scores });
