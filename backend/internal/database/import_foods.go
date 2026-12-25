@@ -56,13 +56,9 @@ func ImportFoundationFoods(db *gorm.DB, reader io.Reader) (int, error) {
 			err := tx.Clauses(clause.OnConflict{
 				Columns: []clause.Column{{Name: "fdc_id"}},
 				// Explicit list protects ownership, IDs and creation timestamps.
-				DoUpdates: clause.AssignmentColumns([]string{
+				DoUpdates: clause.AssignmentColumns(append([]string{
 					"name", "is_verified", "usda_nutrients", "updated_at", "food_category",
-					"per100g_calories_kcal", "per100g_protein_g", "per100g_carbs_g", "per100g_fat_g",
-					"per100g_fiber_g", "per100g_sugar_g", "per100g_sodium_mg", "per100g_potassium_mg", "per100g_magnesium_mg",
-					"per100g_calcium_mg", "per100g_iron_mg", "per100g_vitamin_aug", "per100g_vitamin_cmg",
-					"per100g_vitamin_dug", "per100g_vitamin_emg", "per100g_vitamin_kug", "per100g_omega3_g",
-				}),
+				}, models.Per100gColumns...)),
 			}).Create(&batch).Error
 			count += len(batch)
 			batch = batch[:0]

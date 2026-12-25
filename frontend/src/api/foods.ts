@@ -1,5 +1,6 @@
 /** Food lookup (US-09), from GET /api/foods, with optional filters (#62). */
 import { apiFetch } from './client';
+import type { ScoreTag } from './foodScores';
 
 export interface Food {
   id: number;
@@ -37,3 +38,17 @@ export const searchFoods = (query: string, filters: FoodFilters = DEFAULT_FOOD_F
   if (filters.maxKcal !== null) path += `&maxKcal=${filters.maxKcal}`;
   return apiFetch<{ foods: Food[] }>(path);
 };
+
+/** A packaged product from Open Food Facts; it is logged and saved like any other food. */
+export interface ScannedFood extends Food {
+  brand?: string;
+  /** Grams of one serving; absent when the product does not say. */
+  servingG?: number;
+  /** What one serving is called, e.g. "bar". */
+  servingUnit?: string;
+  tags: ScoreTag[];
+}
+
+/** Finds a packaged product by its EAN/UPC barcode; 404 when Open Food Facts lacks it. */
+export const getFoodByBarcode = (code: string) =>
+  apiFetch<{ food: ScannedFood }>(`/foods/barcode/${encodeURIComponent(code)}`);

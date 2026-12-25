@@ -38,6 +38,9 @@ type Deps struct {
 	// Coach answers the chat (US-14). Nil when GROQ_API_KEY is not set;
 	// the chat endpoint then answers 503.
 	Coach coach.Model
+	// Products finds scanned products (Open Food Facts). When nil, only
+	// products scanned before are found.
+	Products ProductLookup
 }
 
 // NewRouter builds the root handler. All API routes live under /api.
@@ -78,10 +81,11 @@ type server struct {
 	weights   *repository.WeightLogRepository
 	chats     *repository.ChatMessageRepository
 	coach     coach.Model
+	products  ProductLookup
 }
 
 func registerAppRoutes(mux *http.ServeMux, d Deps) {
-	s := &server{log: d.Logger, auth: d.Auth, coach: d.Coach}
+	s := &server{log: d.Logger, auth: d.Auth, coach: d.Coach, products: d.Products}
 	if d.DB != nil {
 		s.profiles = repository.NewProfileRepository(d.DB)
 		s.foods = repository.NewFoodRepository(d.DB)
@@ -116,6 +120,7 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 
 	// Food lookup (US-09).
 	route("GET /api/foods", s.searchFoods, true)
+	route("GET /api/foods/{id}/{part}", s.foodDetail, true) // /{id}/score and /barcode/{code}
 	route("GET /api/favorites/foods", s.listFavoriteFoods, true)
 	route("PUT /api/favorites/foods/{id}", s.saveFavoriteFood, true)
 	route("DELETE /api/favorites/foods/{id}", s.saveFavoriteFood, true)
@@ -143,7 +148,6 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("GET /api/coach/saved", s.listSavedRecipes, true)
 
 	// Longevity food scores (#59).
-	route("GET /api/foods/{id}/score", s.foodScore, true)
 	route("GET /api/food-scores", s.foodScores, true)
 	route("POST /api/meal-scores", s.mealScore, true)
 }

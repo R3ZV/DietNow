@@ -1,6 +1,7 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { errorMessage } from '../api/client';
 import { DEFAULT_FOOD_FILTERS, searchFoods, type Food, type FoodFilters } from '../api/foods';
+import { BarcodeScanner, type ScanTarget } from './BarcodeScanner';
 import { FoodFilterSheet } from './FoodFilterSheet';
 import { FoodResultRow } from './FoodResultRow';
 import { useFoodFavorites } from './useFoodFavorites';
@@ -10,9 +11,10 @@ import './FoodSearch.css';
 /**
  * Searches the food database by name and lists each match with its nutrition per 100 g (US-09).
  * Clicking a match hands that food to `onSelect` (US-10). The Filters sheet narrows and sorts
- * the results; the filters are kept for the browser tab (#62).
+ * the results; the filters are kept for the browser tab (#62). With `scan`, a barcode button
+ * opens the scanner, which logs the product itself.
  */
-export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
+export function FoodSearch({ onSelect, scan }: { onSelect: (food: Food) => void; scan?: ScanTarget }) {
   const [query, setQuery] = useState('');
   // null until the first search, so "no matches" is not shown before the user searched.
   const [foods, setFoods] = useState<Food[] | null>(null);
@@ -26,6 +28,16 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
   const filterButton = useRef<HTMLButtonElement>(null);
   const activeCount = activeFilterCount(filters);
   const favorites = useFoodFavorites();
+  const [scanning, setScanning] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchAfterScan = useRef(false);
+
+  useEffect(() => {
+    // Runs after the scanner has closed: a modal dialog keeps the page behind it unfocusable.
+    if (scanning || !searchAfterScan.current) return;
+    searchAfterScan.current = false;
+    searchInput.current?.focus();
+  }, [scanning]);
 
   async function runSearch(text: string, withFilters: FoodFilters) {
     const request = ++latestRequest.current;
@@ -66,6 +78,7 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
         <label className="food-search-input">
           <span className="food-sr-only">Search food</span>
           <input
+            ref={searchInput}
             type="search"
             placeholder="Search foods…"
             required
@@ -94,6 +107,12 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
           </svg>
           {activeCount > 0 && <span className="food-filter-count" aria-hidden="true">{activeCount}</span>}
         </button>
+        {scan && <button type="button" className="filter-btn scan-btn" aria-haspopup="dialog" aria-label="Scan barcode"
+          title="Scan barcode" onClick={() => setScanning(true)}>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+            <path d="M4 4v16M7 4v16M10 4v12M13 4v16M16 4v12M20 4v16" />
+          </svg>
+        </button>}
       </form>
       <div className="food-search-chips" role="group" aria-label="Suggested searches">
         {['Oats', 'Whey', 'Greek yogurt', 'Rice'].map((text) => <button key={text} type="button"
@@ -107,6 +126,8 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
           onCancel={closeFilters}
         />
       )}
+      {scan && scanning && <BarcodeScanner {...scan} onClose={() => setScanning(false)}
+        onSearch={() => { searchAfterScan.current = true; setScanning(false); }} />}
       {error && (
         <p role="alert" className="status-error">
           {error}

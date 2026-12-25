@@ -123,6 +123,7 @@ reported as `404`.
 | `PUT /api/profile` | `{gender, birthDate, heightCm, currentWeightKg, activityLevel, goal, targetWeightKg?, timezone?}` | `200 {profile, warnings}` — profile includes `bmr`, `tdee`, `weeklyRateKg` (fixed: +0.25 bulk, −0.5 cut), `timeframeWeeks` (derived from the weight difference; a sent value is ignored), `dailyAdjustmentKcal`, `targetCalories`, `targetProteinG/CarbsG/FatG` | US-01…06, US-20 |
 | `GET /api/profile` | – | `200 {profile, warnings: []}`, `404 profile_not_found` before onboarding | US-01…06 |
 | `GET /api/foods` | `?q=<2-100 chars>&limit=1..100&sort=relevance\|protein\|calories&tags=high-protein,vegetarian,low-fat,low-carb&maxKcal=1..1000` | `200 {foods}` — global + own private foods, nutrition per 100 g, `foodCategory` for USDA foods. Tags AND together; `maxKcal` keeps foods strictly below it; `sort` orders within each relevance tier (protein most first, calories fewest first). Every invalid parameter is reported in one `400 validation_failed` | US-09, #62 |
+| `GET /api/foods/barcode/{code}` | EAN-8/13, UPC-A/E or GTIN-14 digits | `200 {food}` — the Open Food Facts product as a shared food, with `servingG`, `servingUnit`, `novaGroup`, `longevityScore`, score `tags` and `favorite`; `400 validation_failed` for a bad check digit, `404 product_not_found` / `product_no_nutrition`, `502 barcode_lookup_failed` | barcode scan |
 | `GET /api/favorites/foods` | – | `200 {foods}` — saved foods for the signed-in account, newest first; hidden/deleted foods excluded | #64 (food-search subset) |
 | `PUT /api/favorites/foods/{id}` | – | `200 {foodId, favorite: true}` — idempotent save of a visible food; `404 food_not_found` otherwise | #64 (food-search subset) |
 | `DELETE /api/favorites/foods/{id}` | – | `200 {foodId, favorite: false}` — idempotent removal scoped to the signed-in account | #64 (food-search subset) |
@@ -141,6 +142,15 @@ AutoMigrate creates the table. The Favorites tab also retains saved Coach recipe
 Meal favorites, quick-add, and save controls on other surfaces remain outside
 this food-search implementation of #64.
 
+**Barcode scanning** (`backend/internal/openfoodfacts`): a scanned product is
+mapped to per-100 g values (per-serving data is scaled, kJ converted, drinks
+count 1 ml as 1 g), stored once in `foods` under its normalized barcode and
+shared by all accounts, so logging, scoring, search and Favorites treat it like
+any other food. A stored product is refreshed after 30 days; if Open Food Facts
+is down the stored copy is used. Impossible crowd-sourced values are refused.
+The browser reads the camera with `BarcodeDetector`, or with a self-hosted
+WebAssembly decoder where that is missing; the camera needs https or localhost.
+
 **Calorie engine** (`backend/internal/nutrition`): Mifflin-St Jeor BMR, TDEE
 multipliers 1.2 / 1.375 / 1.55 / 1.725 / 1.9, a bulk surplus of 5600 kcal per kg
 of planned gain and a cut deficit of 7700 kcal per kg of planned loss (spread
@@ -157,8 +167,8 @@ of 42 foods lives in Go (`catalog.go`) and is matched by USDA FDC id, or, for
 global foods without one, by normalized name alias; private foods are never
 curated. Any other food gets a deterministic estimate from its per-100 g
 nutrients: a baseline of 50, plus fiber, protein density, omega-3 and
-vitamins/minerals, minus sugar, sodium and an energy-dense penalty (range
-10–95). Tiers: green ≥ 70, yellow 40–69, red < 40. A meal's score weighs each
+vitamins/minerals, minus sugar, sodium, an energy-dense penalty and, for
+scanned products, 10 points when ultra-processed (NOVA group 4) (range 0–95). Tiers: green ≥ 70, yellow 40–69, red < 40. A meal's score weighs each
 item by E^0.25, where E is its energy in kcal (grams when the food has no energy
 value): dampened calorie weighting, so a large portion counts more without
 drowning out a small, potent one such as olive oil. Endpoints (authenticated):

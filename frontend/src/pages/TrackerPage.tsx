@@ -103,7 +103,12 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
   function foodPanel(meal: MealType, day: string) {
     return picked ? (
       <PortionForm food={picked} onSubmit={(grams) => logPortion({ date: day, mealType: meal, foodId: picked.id, grams })} />
-    ) : <FoodSearch onSelect={setPicked} />;
+    ) : <FoodSearch onSelect={setPicked} scan={{
+      meal,
+      meals: summary!.meals.map(({ mealType }) => ({ value: mealType, label: mealLabels[mealType] })),
+      addLabel: !today || day === today ? 'Add to today' : 'Add to this day',
+      onAdd: (entry) => logPortion({ date: day, ...entry }),
+    }} />;
   }
 
   if (addOnly) return <section>

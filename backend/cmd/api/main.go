@@ -27,6 +27,7 @@ import (
 	"github.com/dietnow/backend/internal/config"
 	"github.com/dietnow/backend/internal/database"
 	"github.com/dietnow/backend/internal/httpapi"
+	"github.com/dietnow/backend/internal/openfoodfacts"
 )
 
 // version is overridden at build time: go build -ldflags "-X main.version=<git sha>"
@@ -61,6 +62,7 @@ func run(logger *slog.Logger) error {
 		Version:        version,
 		AllowedOrigins: cfg.AllowedOrigins,
 		StaticDir:      cfg.StaticDir,
+		Products:       openfoodfacts.New(),
 	}
 	if cfg.GroqKey != "" {
 		model := coach.NewGroq(cfg.GroqKey)
