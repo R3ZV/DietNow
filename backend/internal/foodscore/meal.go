@@ -3,6 +3,8 @@ package foodscore
 import (
 	"errors"
 	"math"
+
+	"github.com/dietnow/backend/internal/models"
 )
 
 // MealItem is one food in a meal: its score and portion.
@@ -10,6 +12,12 @@ type MealItem struct {
 	Score      int
 	EnergyKcal float64
 	Grams      float64
+}
+
+// ItemOf is a portion of a food as MealScore wants it. Every meal score in the
+// app goes through it, so the same foods always get the same number.
+func ItemOf(f models.Food, grams float64) MealItem {
+	return MealItem{Score: ScoreFood(f).Score, EnergyKcal: PortionEnergyKcal(f, grams), Grams: grams}
 }
 
 // MealResult is a meal's score and each item's share of it.

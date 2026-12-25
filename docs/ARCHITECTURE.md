@@ -61,6 +61,9 @@ DietNow/
 │       ├── httpapi/          router, middleware, JSON helpers, handlers, SPA serving
 │       ├── auth/             bcrypt passwords, server-side sessions
 │       ├── nutrition/        calorie engine (BMR/TDEE, surplus, macros)
+│       ├── longevity/        health-span gaps
+│       ├── foodscore/        food and meal longevity scores
+│       ├── recipes/          curated longevity recipes, scoring of recipe cards
 │       ├── smoke/            MVP smoke flow
 │       ├── database/         connection, migrations, seed
 │       ├── models/           GORM models
@@ -129,10 +132,11 @@ reported as `404`.
 | `POST /api/meals` | `{date, mealType, foodId, grams}` (`0 < grams ≤ 2000`) | `201` entry with scaled, frozen `nutrition` | US-10 |
 | `GET /api/meals` | `?date=YYYY-MM-DD` | `200 {date, entries}` | US-08 |
 | `DELETE /api/meals/{id}` | – | `204` | US-10 |
-| `GET /api/daily-summary` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, targets, consumed, remaining, meals[4]}`; `targets`/`remaining` are `null` before onboarding, `remaining` goes negative when over budget | US-08, US-11 |
+| `GET /api/daily-summary` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, targets, consumed, remaining, meals[4]}`; `targets`/`remaining` are `null` before onboarding, `remaining` goes negative when over budget. Each meal and each entry carries `longevityScore` (0–100; `null` for an empty meal or a food that no longer exists) | US-08, US-11, US-22 |
 | `PUT /api/weights/{date}` | `{weightKg}` (30–300 kg, at most one decimal) | `204`; replaces the caller's weigh-in for that day, exposed as `weightKg` in the daily summary | US-12 |
 | `GET /api/weights` | `?from=&to=` | `200 {entries}` | US-12 |
-| `GET /api/healthspan` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, foodsLogged, defaultDashboard, metrics, gaps, compliance, week}`; per-day consumed vs target for the health-span nutrients, gaps sorted by shortfall, and 7-day averages whose `note` flags nutrients low or high this week | US-21 |
+| `GET /api/healthspan` | `?date=YYYY-MM-DD` (default: today in the profile time zone) | `200 {date, foodsLogged, defaultDashboard, metrics, gaps, compliance, week}`; per-day consumed vs target for the health-span nutrients, gaps sorted by shortfall, and 7-day averages whose `note` flags nutrients low or high this week. Polyphenols are one of the nutrients (US-22) | US-21 |
+| `POST /api/coach/gap-recipes` | – | `201 {messages}` — the stored question and up to three answers, each with a recipe card for today's gaps; `409 nothing_logged` before the first food of the day, `429 coach_limit` (counts as one Coach question). Uses no language model, so it works without `GROQ_API_KEY` | US-22 |
 
 Search and favorite food responses include `favorite` (the caller's saved state)
 and `longevityScore` (0–100 from the existing scoring engine). Favorite foods
@@ -165,6 +169,29 @@ drowning out a small, potent one such as olive oil. Endpoints (authenticated):
 `GET /api/foods/{id}/score` (full breakdown), `GET /api/food-scores?ids=…`
 (compact, up to 100 ids, for badges) and `POST /api/meal-scores` (1–30 items of
 `{foodId, grams}`, returning each item's share and contribution).
+
+**Longevity recipes** (`backend/internal/recipes`, US-22): the server, never the
+language model, computes every number on a recipe card. `Assess` adds
+`longevityScore` (the meal score of the ingredients, so card, food search and
+logged meal always agree), reason `tags` from the same engine, and `closes`: for
+each of today's gaps the recipe covers by at least 10% of the daily target, the
+amount, the percentage before and after, and the foods it comes from. It runs
+on the chat Coach's `show_recipe` cards and on the curated recipes in
+`catalog.go`. `Suggest` ranks those by how much of the gaps they win back,
+scales each down to as little as half a serving until it fits the remaining
+calories, protein, carbs and fat, and offers different meals first. Recipes are
+built from seeded foods and USDA ids; one with a missing food is skipped, so a
+database without the USDA import still gets suggestions. Chat cards must also
+fit: `show_recipe` rejects a recipe over the remaining calories or over a macro
+that has something left. A target already used up cannot be met by any meal, so
+the card says so (`budget.over`). Stored cards are scored again when listed, so
+they follow changes to the food catalog.
+
+**Polyphenols** (`backend/internal/longevity/polyphenols.go`): USDA data has
+none, so values come from the food's `antioxidants.polyphenols_mg`, else from a
+curated table of Phenol-Explorer 3.6 means (Folin assay, mg per 100 g raw). Other
+foods count as zero, so the total is a lower bound. The 650 mg daily target is
+the intake linked to lower mortality in the InCHIANTI cohort (Zamora-Ros 2013).
 
 ## Configuration conventions
 

@@ -5,6 +5,7 @@ import { getDailySummary, type DailySummary, type MealType } from '../api/tracke
 import { useAuth } from '../auth/context';
 import { HealthSpanMetrics } from '../components/HealthSpanMetrics';
 import { MacroDials } from '../components/MacroDials';
+import { ScoreBadge } from '../components/ScoreBadge';
 import { WeeklyCalories } from '../components/WeeklyCalories';
 import { WeightProgress } from '../components/WeightProgress';
 import { WeightSheet } from '../components/WeightSheet';
@@ -126,7 +127,10 @@ export function TodayPage() {
                 <b>{mealLabels[meal.mealType]}</b>
                 <span>{meal.entries.map((entry) => entry.foodName).join(', ') || 'Nothing logged'}</span>
               </div>
-              <span className="kcal">{kcal(meal.subtotal.caloriesKcal)}</span>
+              <div className="meal-side">
+                {meal.longevityScore != null && <ScoreBadge score={meal.longevityScore} />}
+                <span className="kcal">{kcal(meal.subtotal.caloriesKcal)}</span>
+              </div>
             </div>
           ))}
         </div>

@@ -303,3 +303,37 @@ func TestCoachToolsAreStrictSchemas(t *testing.T) {
 		check(tool.Name, schema)
 	}
 }
+
+// US-22: a card must fit what is left of the calories and of every macro.
+func TestShowRecipeFitsRemaining(t *testing.T) {
+	bowl := models.Food{ID: 7, Name: "Bowl", Nutrition: models.Macros{CaloriesKcal: 200, ProteinG: 20, CarbsG: 20, FatG: 4}}
+	oil := models.Food{ID: 5, Name: "Oil, olive", Nutrition: models.Macros{FatG: 100}} // USDA lists no energy for it
+	for _, c := range []struct {
+		name  string
+		left  Totals
+		items [][2]float64
+		want  string
+		over  string
+	}{
+		{"fits", Totals{910, 79, 110, 35}, [][2]float64{{7, 300}}, "Shown:", "[]"},
+		{"just over the calories left", Totals{590, 79, 110, 35}, [][2]float64{{7, 300}}, "under 590 kcal", ""},
+		{"hidden oil energy", Totals{620, 79, 110, 90}, [][2]float64{{7, 300}, {5, 10}}, "under 620 kcal", ""},
+		{"protein", Totals{910, 50, 110, 35}, [][2]float64{{7, 300}}, "60 g protein, but only 50 g protein is left", ""},
+		{"fat", Totals{910, 79, 110, 10}, [][2]float64{{7, 300}}, "12 g fat, but only 10 g fat is left", ""},
+		// No meal has zero fat: a used-up target is said on the card instead.
+		{"fat used up", Totals{910, 79, 110, -3}, [][2]float64{{7, 300}}, "Shown:", "[fat]"},
+		{"calories used up", Totals{-20, 79, 110, 35}, [][2]float64{{7, 300}}, "Shown:", "[calories]"},
+	} {
+		left := c.left
+		turn := &coachTurn{question: "Dinner?", kcalTarget: 2700, remaining: &left, found: map[uint]models.Food{7: bowl, 5: oil}}
+		got := turn.showRecipe(fridgeArgs(c.items))
+		if !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		if (turn.recipe != nil) != (c.over != "") {
+			t.Errorf("%s: card %v", c.name, turn.recipe)
+		} else if turn.recipe != nil && fmt.Sprint(turn.recipe.Budget.Over) != c.over {
+			t.Errorf("%s: over %v, want %s", c.name, turn.recipe.Budget.Over, c.over)
+		}
+	}
+}

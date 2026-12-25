@@ -17,3 +17,13 @@ func (r *FoodRepository) ListVisibleByIDs(ctx context.Context, userID uint, ids 
 	err := r.db.WithContext(ctx).Scopes(VisibleFoodsFor(userID)).Where("id IN ?", ids).Find(&foods).Error
 	return foods, err
 }
+
+// ListCatalog loads the global foods with one of these USDA ids or exact
+// names: the foods the curated recipes are made of (US-22).
+func (r *FoodRepository) ListCatalog(ctx context.Context, fdcIDs []int64, names []string) ([]models.Food, error) {
+	var foods []models.Food
+	err := r.db.WithContext(ctx).
+		Where("owner_user_id IS NULL AND (fdc_id IN ? OR (fdc_id IS NULL AND name IN ?))", fdcIDs, names).
+		Order("id").Find(&foods).Error
+	return foods, err
+}

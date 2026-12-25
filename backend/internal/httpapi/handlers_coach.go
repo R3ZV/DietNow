@@ -29,10 +29,7 @@ func (s *server) listCoachMessages(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list coach messages", err)
 		return
 	}
-	if msgs == nil {
-		msgs = []models.ChatMessage{}
-	}
-	WriteJSON(w, http.StatusOK, map[string]any{"messages": msgs})
+	s.writeMessages(w, r, http.StatusOK, user.ID, msgs)
 }
 
 // DELETE /api/coach/messages — New chat: the conversation so far leaves the
@@ -146,8 +143,9 @@ func (s *server) askCoach(w http.ResponseWriter, r *http.Request) {
 		turn.foodFilter.Tags = []repository.DietTag{repository.TagVegetarian}
 	}
 	if day.Remaining != nil {
-		turn.kcalTarget, turn.kcalLeft = day.Targets.CaloriesKcal, day.Remaining.CaloriesKcal
+		turn.kcalTarget, turn.remaining = day.Targets.CaloriesKcal, day.Remaining
 	}
+	turn.intake = day.intake
 	text, err := coach.Run(ctx, s.coach, msgs, coachTools, turn.run, func(piece string) error {
 		return send("text", map[string]string{"text": piece})
 	})
@@ -264,10 +262,7 @@ func (s *server) listSavedRecipes(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, "list saved recipes", err)
 		return
 	}
-	if msgs == nil {
-		msgs = []models.ChatMessage{}
-	}
-	WriteJSON(w, http.StatusOK, map[string]any{"messages": msgs})
+	s.writeMessages(w, r, http.StatusOK, user.ID, msgs)
 }
 
 // dayContext describes the user's day in one short line for the model:
@@ -301,5 +296,6 @@ func dayContext(d dailySummary) string {
 	} else {
 		b.WriteString("Eaten: " + strings.Join(meals, "; ") + ".")
 	}
+	b.WriteString(gapContext(d.intake))
 	return b.String()
 }

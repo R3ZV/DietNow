@@ -13,6 +13,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/dietnow/backend/internal/auth"
+	"github.com/dietnow/backend/internal/foodscore"
+	"github.com/dietnow/backend/internal/longevity"
 	"github.com/dietnow/backend/internal/models"
 	"github.com/dietnow/backend/internal/nutrition"
 	"github.com/dietnow/backend/internal/repository"
@@ -222,14 +224,24 @@ func (t Totals) rounded() Totals {
 	}
 }
 
+// loggedEntry is a meal entry with its food's longevity score, the one food
+// search shows; null when the food no longer exists.
+type loggedEntry struct {
+	models.MealEntry
+	LongevityScore *int `json:"longevityScore"`
+}
+
 type mealSection struct {
-	MealType models.MealType    `json:"mealType"`
-	Entries  []models.MealEntry `json:"entries"`
-	Subtotal Totals             `json:"subtotal"`
+	MealType models.MealType `json:"mealType"`
+	Entries  []loggedEntry   `json:"entries"`
+	Subtotal Totals          `json:"subtotal"`
+	// The meal score of the entries that have one; null for an empty meal.
+	LongevityScore *int `json:"longevityScore"`
 }
 
 type dailySummary struct {
 	dietPreference   string           // profile context for Coach
+	intake           longevity.Intake // longevity nutrients eaten; nil when nothing is logged
 	AccountCreatedOn models.LocalDate `json:"accountCreatedOn"`
 	WeightKG         *float64         `json:"weightKg"` // null when no weigh-in for this day
 	Date             models.LocalDate `json:"date"`
@@ -278,7 +290,7 @@ func (s *server) loadSummary(ctx context.Context, user models.User, rawDate stri
 		day = models.TodayIn(profile.Location())
 	}
 
-	entries, err := s.meals.ListForDay(ctx, user.ID, day)
+	entries, err := s.meals.ListRangeWithFood(ctx, user.ID, day, day)
 	if err != nil {
 		return dailySummary{}, fmt.Errorf("list meals: %w", err)
 	}
@@ -287,21 +299,36 @@ func (s *server) loadSummary(ctx context.Context, user models.User, rawDate stri
 	sections := make([]mealSection, len(order))
 	index := map[models.MealType]int{}
 	for i, mt := range order {
-		sections[i] = mealSection{MealType: mt, Entries: []models.MealEntry{}}
+		sections[i] = mealSection{MealType: mt, Entries: []loggedEntry{}}
 		index[mt] = i
 	}
 	var consumed Totals
+	var portions []longevity.Portion
+	scored := make([][]foodscore.MealItem, len(order))
 	for _, e := range entries {
 		i, ok := index[e.MealType]
 		if !ok {
 			continue
 		}
-		sections[i].Entries = append(sections[i].Entries, e)
+		entry := loggedEntry{MealEntry: e}
+		portion := longevity.Portion{Grams: e.PortionGrams}
+		if e.Food != nil {
+			item := foodscore.ItemOf(*e.Food, e.PortionGrams)
+			entry.LongevityScore = &item.Score
+			scored[i] = append(scored[i], item)
+			portion = longevity.PortionOf(*e.Food, e.PortionGrams)
+			entry.Food = nil // the client needs only its name and score
+		}
+		portions = append(portions, portion)
+		sections[i].Entries = append(sections[i].Entries, entry)
 		sections[i].Subtotal.add(e.Nutrition)
 		consumed.add(e.Nutrition)
 	}
 	for i := range sections {
 		sections[i].Subtotal = sections[i].Subtotal.rounded()
+		if meal, err := foodscore.MealScore(scored[i]); err == nil {
+			sections[i].LongevityScore = &meal.Score
+		}
 	}
 
 	weights, err := s.weights.History(ctx, user.ID, day, day)
@@ -311,6 +338,9 @@ func (s *server) loadSummary(ctx context.Context, user models.User, rawDate stri
 	out := dailySummary{dietPreference: profile.DietPreference, AccountCreatedOn: models.DateIn(user.CreatedAt, profile.Location()), Date: day, Consumed: consumed.rounded(), Meals: sections}
 	if len(weights) > 0 {
 		out.WeightKG = &weights[0].WeightKG
+	}
+	if len(portions) > 0 {
+		out.intake = longevity.Sum(portions)
 	}
 	if hasProfile {
 		targets := Totals{

@@ -142,6 +142,9 @@ func registerAppRoutes(mux *http.ServeMux, d Deps) {
 	route("DELETE /api/coach/messages/{id}/saved", s.saveCoachRecipe, true)
 	route("GET /api/coach/saved", s.listSavedRecipes, true)
 
+	// Curated recipes for today's longevity gaps (US-22); no language model.
+	route("POST /api/coach/gap-recipes", s.suggestGapRecipes, true)
+
 	// Longevity food scores (#59).
 	route("GET /api/foods/{id}/score", s.foodScore, true)
 	route("GET /api/food-scores", s.foodScores, true)

@@ -8,6 +8,8 @@ export interface MealEntry {
   foodName: string;
   portionGrams: number;
   nutrition: { caloriesKcal: number };
+  /** The food's 0–100 score, as in food search; null when the food is gone. */
+  longevityScore?: number | null;
 }
 
 export interface NutritionTotals {
@@ -27,7 +29,13 @@ export interface DailySummary {
   targets: NutritionTotals | null;
   remaining: NutritionTotals | null;
   /** Always the four meals, in this order: breakfast, lunch, dinner, snack. */
-  meals: { mealType: MealType; entries: MealEntry[]; subtotal: { caloriesKcal: number } }[];
+  meals: {
+    mealType: MealType;
+    entries: MealEntry[];
+    subtotal: { caloriesKcal: number };
+    /** The 0–100 score of the whole meal; null when nothing is logged. */
+    longevityScore?: number | null;
+  }[];
 }
 
 export interface NewMealEntry {

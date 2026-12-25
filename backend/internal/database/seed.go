@@ -123,7 +123,8 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 			Nutrition:  models.Macros{CaloriesKcal: 57, ProteinG: 0.7, CarbsG: 14.5, FatG: 0.3},
 			Micros:     models.Micros{FiberG: 2.4, VitaminCMG: 9.7, VitaminKUG: 19.3, MagnesiumMG: 6, PotassiumMG: 77},
 			// Flavonoid antioxidants are a key longevity marker for berries.
-			Antioxidants: datatypes.JSONMap{"anthocyanins_mg": 163.0, "polyphenols_mg": 560.0},
+			// polyphenols_mg: Phenol-Explorer Folin means, as in longevity/polyphenols.go.
+			Antioxidants: datatypes.JSONMap{"anthocyanins_mg": 163.0, "polyphenols_mg": 223.41},
 		},
 		{
 			Name:       "Chicken Breast, cooked",
@@ -136,7 +137,7 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 			IsVerified:   true,
 			Nutrition:    models.Macros{CaloriesKcal: 884, ProteinG: 0, CarbsG: 0, FatG: 100},
 			Micros:       models.Micros{VitaminEMG: 14.4, VitaminKUG: 60.2, Omega3G: 0.76},
-			Antioxidants: datatypes.JSONMap{"polyphenols_mg": 62.0, "oleocanthal_mg": 9.0},
+			Antioxidants: datatypes.JSONMap{"polyphenols_mg": 55.14, "oleocanthal_mg": 9.0},
 		},
 		{
 			Name:         "Broccoli, steamed",

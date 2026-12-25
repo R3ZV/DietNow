@@ -27,7 +27,7 @@ func metric(r Report, key string) Metric {
 }
 
 func TestRefinedCarbsAndChickenDayShowsGaps(t *testing.T) {
-	r := Analyze(Sum([]Portion{{whiteBread, 150}, {whiteRice, 300}, {chicken, 250}}))
+	r := Analyze(Sum([]Portion{{Per100g: whiteBread, Grams: 150}, {Per100g: whiteRice, Grams: 300}, {Per100g: chicken, Grams: 250}}))
 	for _, key := range DefaultDashboard {
 		if m := metric(r, key); m.Status != StatusLow {
 			t.Errorf("%s: status %s (%v%%), want low", key, m.Status, m.Percent)
@@ -42,7 +42,7 @@ func TestRefinedCarbsAndChickenDayShowsGaps(t *testing.T) {
 }
 
 func TestBalancedDayHasHighCompliance(t *testing.T) {
-	r := Analyze(Sum([]Portion{{broccoli, 450}, {evoo, 30}, {salmon, 250}, {berries, 300}}))
+	r := Analyze(Sum([]Portion{{Per100g: broccoli, Grams: 450}, {Per100g: evoo, Grams: 30}, {Per100g: salmon, Grams: 250}, {Per100g: berries, PolyphenolsMG: 223.41, Grams: 300}}))
 	if r.Compliance.Level != "high" || r.Compliance.Score < HighComplianceScore {
 		t.Fatalf("compliance %+v, want high", r.Compliance)
 	}
@@ -58,7 +58,7 @@ func TestBalancedDayHasHighCompliance(t *testing.T) {
 
 func TestEmptyDayIsAllGaps(t *testing.T) {
 	r := Analyze(Sum(nil))
-	if r.Compliance.Score != 0 || len(r.Gaps) != 7 {
+	if r.Compliance.Score != 0 || len(r.Gaps) != 8 {
 		t.Fatalf("empty day: %+v", r)
 	}
 	if metric(r, "sodium").Status != StatusOK {
@@ -67,14 +67,14 @@ func TestEmptyDayIsAllGaps(t *testing.T) {
 }
 
 func TestGapsAreSortedByShortfall(t *testing.T) {
-	r := Analyze(Sum([]Portion{{models.Micros{FiberG: 20, MagnesiumMG: 50}, 100}}))
+	r := Analyze(Sum([]Portion{{Per100g: models.Micros{FiberG: 20, MagnesiumMG: 50}, Grams: 100}}))
 	if r.Gaps[len(r.Gaps)-1] != "fiber" || metric(r, "fiber").Percent != 67 {
 		t.Fatalf("gaps %v", r.Gaps)
 	}
 }
 
 func TestWeeklyFlagsLowAndHighNutrients(t *testing.T) {
-	salty := Sum([]Portion{{models.Micros{SodiumMG: 1000, PotassiumMG: 300, FiberG: 10}, 300}})
+	salty := Sum([]Portion{{Per100g: models.Micros{SodiumMG: 1000, PotassiumMG: 300, FiberG: 10}, Grams: 300}})
 	week := Weekly([]Intake{salty, salty})
 	byKey := map[string]WeeklyMetric{}
 	for _, m := range week {
@@ -93,5 +93,29 @@ func TestWeeklyFlagsLowAndHighNutrients(t *testing.T) {
 		if m.Status != "" || m.Note != "" {
 			t.Fatalf("no logged days must not flag %s", m.Key)
 		}
+	}
+}
+
+// Polyphenols are not a USDA nutrient: they come from the food's antioxidants
+// map, else from the curated table, else they count as zero.
+func TestPolyphenolsAreAGap(t *testing.T) {
+	stored := models.Food{Name: "Private jam", OwnerUserID: new(uint), Antioxidants: map[string]any{"polyphenols_mg": 100.0}}
+	fdc := int64(2346409) // strawberries
+	curated := models.Food{Name: "Strawberries, raw", FDCID: &fdc}
+	unknown := models.Food{Name: "White Bread"}
+	for _, c := range []struct {
+		food models.Food
+		want float64
+	}{{stored, 200}, {curated, 578.4}, {unknown, 0}} {
+		m := metric(Analyze(Sum([]Portion{PortionOf(c.food, 200)})), "polyphenols")
+		if m.Consumed != c.want || m.Target != 650 || m.Unit != "mg" {
+			t.Errorf("%s: %+v, want %v mg", c.food.Name, m, c.want)
+		}
+	}
+	if r := Analyze(Sum([]Portion{PortionOf(unknown, 200)})); !slices.Contains(r.Gaps, "polyphenols") {
+		t.Errorf("gaps %v lack polyphenols", r.Gaps)
+	}
+	if r := Analyze(Sum([]Portion{PortionOf(curated, 300)})); slices.Contains(r.Gaps, "polyphenols") {
+		t.Errorf("300 g of strawberries must cover polyphenols: %v", r.Gaps)
 	}
 }

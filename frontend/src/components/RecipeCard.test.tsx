@@ -56,6 +56,47 @@ describe('Recipe card (US-16, issue #79)', () => {
     expect(within(card).getByText('Egg, whole, raw, 100 g')).toBeInTheDocument();
   });
 
+  it('shows the score, its reasons, the budget and how each gap closes (US-22)', () => {
+    const scored: Recipe = {
+      ...recipe,
+      longevityScore: 82,
+      tags: [{ label: 'fiber from broccoli', kind: 'positive' }, { label: 'refined carbs from white rice', kind: 'negative' }],
+      budget: { remaining: { caloriesKcal: 910, proteinG: 79, carbsG: 110, fatG: 35 }, over: [] },
+      closes: [
+        { key: 'omega3', label: 'Omega-3', unit: 'g', amount: 3.8, beforePercent: 6, afterPercent: 241, foods: ['salmon'] },
+        { key: 'polyphenols', label: 'Polyphenols', unit: 'mg', amount: 496, beforePercent: 0, afterPercent: 76, foods: ['blueberries', 'broccoli'] },
+        { key: 'vitaminC', label: 'Vitamin C', unit: 'mg', amount: 163, beforePercent: 0, afterPercent: 181, foods: ['broccoli'] },
+        { key: 'fiber', label: 'Fiber', unit: 'g', amount: 8.3, beforePercent: 18, afterPercent: 45, foods: ['broccoli'] },
+      ],
+    };
+    render(<RecipeCard id={2} recipe={scored} saved={false} />);
+
+    const card = within(screen.getByRole('article', { name: recipe.name }));
+    expect(card.getByLabelText('Longevity score 82')).toHaveTextContent('82');
+    expect(card.getByText('fiber from broccoli')).not.toHaveClass('bad');
+    expect(card.getByText('refined carbs from white rice')).toHaveClass('bad');
+    expect(card.getByText('Fits what you have left: 910 kcal · P 79 g · F 35 g · C 110 g')).toBeInTheDocument();
+
+    const verdicts = within(card.getByRole('list', { name: 'How it closes your gaps' })).getAllByRole('listitem');
+    expect(verdicts).toHaveLength(3); // the rest are named in one line
+    expect(verdicts[0]).toHaveTextContent('Omega-3+3.8 g from salmon: 6% → 241% of your daily target');
+    expect(verdicts[1]).toHaveTextContent('Polyphenols+496 mg from blueberries and broccoli: 0% → 76% of your daily target');
+    expect(card.getByText('Also helps with Fiber.')).toBeInTheDocument();
+  });
+
+  it('says which targets were already used up', () => {
+    const over: Recipe = { ...recipe, budget: { remaining: { caloriesKcal: 300, proteinG: 20, carbsG: 30, fatG: -4 }, over: ['fat'] } };
+    render(<RecipeCard id={2} recipe={over} saved={false} />);
+    expect(screen.getByText("Today's fat target was already used up.")).toBeInTheDocument();
+    expect(screen.queryByText(/Fits what you have left/)).not.toBeInTheDocument();
+  });
+
+  it('shows a card stored before scores without empty sections', () => {
+    render(<RecipeCard id={2} recipe={recipe} saved={false} />);
+    expect(screen.queryByLabelText(/Longevity score/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('list', { name: 'How it closes your gaps' })).not.toBeInTheDocument();
+  });
+
   it('adds the recipe to today and confirms it', async () => {
     const fetchMock = mockFetch(() => new Response(JSON.stringify({ entries: [] }), { status: 201 }));
     render(<RecipeCard id={2} recipe={recipe} saved={false} />);
