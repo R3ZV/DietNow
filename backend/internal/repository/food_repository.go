@@ -111,6 +111,7 @@ func (r *FoodRepository) CreatePrivate(ctx context.Context, userID uint, food *m
 	food.FDCID = nil
 	food.USDANutrients = nil
 	food.FoodCategory = "" // USDA categories come only from the importer
+	food.Barcode = nil     // barcodes come only from SaveProduct
 	return r.db.WithContext(ctx).Create(food).Error
 }
 
@@ -124,6 +125,7 @@ func (r *FoodRepository) UpdatePrivate(ctx context.Context, userID, foodID uint,
 	delete(fields, "fdc_id")
 	delete(fields, "usda_nutrients")
 	delete(fields, "food_category")
+	delete(fields, "barcode")
 	delete(fields, "id")
 
 	res := r.db.WithContext(ctx).

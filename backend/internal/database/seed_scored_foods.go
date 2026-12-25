@@ -27,7 +27,7 @@ func seedScoredFoods(tx *gorm.DB) error {
 	}
 	for i := range foods {
 		f := foods[i]
-		if err := tx.Where("name = ? AND owner_user_id IS NULL", f.Name).Attrs(f).FirstOrCreate(&f).Error; err != nil {
+		if err := tx.Where("name = ? AND owner_user_id IS NULL AND barcode IS NULL", f.Name).Attrs(f).FirstOrCreate(&f).Error; err != nil {
 			return fmt.Errorf("seed scored food %q: %w", f.Name, err)
 		}
 	}

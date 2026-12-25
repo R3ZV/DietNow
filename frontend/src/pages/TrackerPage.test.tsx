@@ -337,3 +337,46 @@ describe('food search filters across add-flow steps (#62)', () => {
     expect(screen.getByRole('button', { name: 'Filters (1 active)' })).toBeInTheDocument();
   });
 });
+
+describe('barcode scanning', () => {
+  beforeAll(() => {
+    // jsdom does not implement native modal dialogs.
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    HTMLDialogElement.prototype.close = function () { this.open = false; };
+  });
+  const bar = { id: 7, name: 'Protein bar', servingG: 60, servingUnit: 'bar', longevityScore: 50, tags: [],
+    nutrition: { caloriesKcal: 358, proteinG: 33, carbsG: 27, fatG: 10 } };
+
+  // jsdom has no camera, so these type the number instead of scanning it.
+  async function lookUp() {
+    fireEvent.change(await screen.findByLabelText(/barcode number/i), { target: { value: '3017620422003' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+  }
+
+  it('logs a scanned product to the chosen meal and returns to Today', async () => {
+    mockFetch(200, { ...emptyDay('2026-11-16'), food: bar });
+    renderPage('/add', <TrackerPage addOnly />);
+    fireEvent.change(await screen.findByLabelText('Meal'), { target: { value: 'dinner' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Scan barcode' }));
+    await lookUp();
+    const sheet = within(await screen.findByRole('dialog', { name: 'Product found' }));
+    expect(sheet.getByLabelText('Meal')).toHaveValue('dinner');
+    const fetchMock = mockFetch(201, {});
+    fireEvent.click(sheet.getByRole('button', { name: 'Add to today' }));
+    expect(await screen.findByTestId('current-path')).toHaveTextContent('/');
+    expect(fetchMock).toHaveBeenCalledWith('/api/meals', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ date: '2026-11-16', mealType: 'dinner', foodId: 7, grams: 60 }),
+    }));
+  });
+
+  it('puts the cursor in the search box when an unknown product is searched by name', async () => {
+    mockFetch(200, emptyDay('2026-11-16'));
+    renderPage('/add', <TrackerPage addOnly />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Scan barcode' }));
+    mockFetch(404, { error: { code: 'product_not_found', message: 'Not there.' } });
+    await lookUp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Search by name' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Search food')).toHaveFocus();
+  });
+});

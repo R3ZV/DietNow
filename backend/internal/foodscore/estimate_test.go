@@ -143,3 +143,24 @@ func TestScoreFood_CuratedVsEstimated(t *testing.T) {
 	}
 	checkSum(t, private)
 }
+
+func TestEstimate_ProcessedProductWithAddedSugars(t *testing.T) {
+	bar := models.Food{Name: "Protein bar", NovaGroup: 4, AddedSugarG: 9,
+		Nutrition: models.Macros{CaloriesKcal: 358, ProteinG: 33, CarbsG: 27, FatG: 10}, Micros: models.Micros{SugarG: 10}}
+	r := Estimate(bar)
+	want := []Tag{{"protein", TagPositive}, {"processed", TagNegative}, {"added sugars", TagNegative}}
+	if !reflect.DeepEqual(r.Tags, want) {
+		t.Errorf("tags = %+v", r.Tags)
+	}
+	if got := points(r.Components); !reflect.DeepEqual(got, []int{50, 9, -10, -8}) {
+		t.Errorf("points = %v", got)
+	}
+	checkSum(t, r)
+
+	bar.NovaGroup, bar.AddedSugarG = 1, 0
+	for _, tag := range Estimate(bar).Tags {
+		if tag.Label == "processed" || tag.Label == "added sugars" {
+			t.Errorf("unprocessed food tagged %q", tag.Label)
+		}
+	}
+}

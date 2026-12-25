@@ -54,7 +54,7 @@ func PortionEnergyKcal(f models.Food, grams float64) float64 {
 func capped(v, limit float64) int { return int(math.Round(math.Min(v, limit))) }
 
 // Estimate scores a food that is not on the curated list from its per-100 g
-// nutrients. The result is deterministic and always lies in 10-95.
+// nutrients. The result is deterministic and always lies in 0-95.
 func Estimate(f models.Food) Result {
 	m := f.Micros
 	energy := EnergyPer100g(f)
@@ -68,6 +68,14 @@ func Estimate(f models.Food) Result {
 		if ok {
 			n++
 		}
+	}
+	processed := 0
+	if f.NovaGroup == 4 {
+		processed = -10
+	}
+	sugarTag := "sugar"
+	if f.AddedSugarG > 0 {
+		sugarTag = "added sugars"
 	}
 	dense := 0
 	if energy >= 400 && m.FiberG < 3 {
@@ -83,7 +91,8 @@ func Estimate(f models.Food) Result {
 		{"Protein density", "protein", protein},
 		{"Omega-3 fats", "omega-3", capped(m.Omega3G*5, 10)},
 		{"Vitamins & minerals", "vitamins & minerals", min(2*n, 10)},
-		{"Sugar", "sugar", -capped(m.SugarG*0.75, 15)},
+		{"Ultra-processed", "processed", processed},
+		{"Sugar", sugarTag, -capped(m.SugarG*0.75, 15)},
 		{"Sodium", "high sodium", -capped(m.SodiumMG/40, 15)},
 		{"Energy-dense, low in fiber", "energy-dense", dense},
 	}

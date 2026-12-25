@@ -37,6 +37,14 @@ type Micros struct {
 	Omega3G     float64 `json:"omega3G"`
 }
 
+// Per100gColumns are the nutrition columns of foods, for import upserts.
+var Per100gColumns = []string{
+	"per100g_calories_kcal", "per100g_protein_g", "per100g_carbs_g", "per100g_fat_g",
+	"per100g_fiber_g", "per100g_sugar_g", "per100g_added_sugar_g", "per100g_sodium_mg", "per100g_potassium_mg",
+	"per100g_magnesium_mg", "per100g_calcium_mg", "per100g_iron_mg", "per100g_vitamin_aug", "per100g_vitamin_cmg",
+	"per100g_vitamin_dug", "per100g_vitamin_emg", "per100g_vitamin_kug", "per100g_omega3_g",
+}
+
 // Food is a nutrition reference item, normalized PER 100g.
 //
 // Global vs. private:
@@ -57,6 +65,16 @@ type Food struct {
 	USDANutrients datatypes.JSON `gorm:"type:jsonb" json:"-"`
 	// USDA food category (e.g. "Legumes and Legume Products"); empty for seeded and private foods.
 	FoodCategory string `gorm:"size:100;not null;default:''" json:"foodCategory,omitempty"`
+
+	// Packaged products from Open Food Facts: the normalized EAN/UPC barcode,
+	// the grams of one serving and its name ("bar"); 0 and "" when unknown.
+	Barcode     *string `gorm:"size:14;uniqueIndex" json:"barcode,omitempty"`
+	ServingG    float64 `gorm:"not null;default:0" json:"servingG,omitempty"`
+	ServingUnit string  `gorm:"size:40;not null;default:''" json:"servingUnit,omitempty"`
+	// NovaGroup is the NOVA processing level, 1-4 (4 = ultra-processed); 0 = unknown.
+	NovaGroup int `gorm:"not null;default:0" json:"novaGroup,omitempty"`
+	// AddedSugarG is per 100 g, part of Micros.SugarG; 0 when none or unknown.
+	AddedSugarG float64 `gorm:"column:per100g_added_sugar_g;not null;default:0" json:"addedSugarG,omitempty"`
 
 	// NULL => global/shared food. Pointer so the zero value is a real SQL NULL.
 	OwnerUserID *uint `gorm:"index" json:"ownerUserId,omitempty"`

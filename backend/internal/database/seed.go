@@ -170,7 +170,7 @@ func seedFoodCatalog(tx *gorm.DB) (map[string]models.Food, error) {
 		f := catalog[i]
 		// Natural key for a GLOBAL food = name with a NULL owner. FirstOrCreate
 		// with that filter never duplicates a food and refreshes its nutrients.
-		if err := tx.Where("name = ? AND owner_user_id IS NULL", f.Name).
+		if err := tx.Where("name = ? AND owner_user_id IS NULL AND barcode IS NULL", f.Name).
 			Assign(f).
 			FirstOrCreate(&f).Error; err != nil {
 			return nil, fmt.Errorf("seed food %q: %w", f.Name, err)

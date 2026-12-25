@@ -91,6 +91,11 @@ erDiagram
         bigint owner_user_id FK "? NULL means global food"
         boolean is_verified
         varchar food_category "USDA category, empty for seeded/private"
+        varchar barcode UK "? normalized EAN/UPC, Open Food Facts products"
+        numeric serving_g "one serving, 0 = unknown"
+        varchar serving_unit "e.g. bar"
+        bigint nova_group "processing level 1-4, 0 = unknown"
+        numeric per100g_added_sugar_g
         numeric per100g_calories_kcal
         numeric per100g_protein_g
         numeric per100g_carbs_g
