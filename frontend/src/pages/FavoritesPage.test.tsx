@@ -34,7 +34,7 @@ describe('Favorites (US-16, issue #79)', () => {
     renderPage('/favorites', <FavoritesPage />);
     const foods = within(screen.getByRole('region', { name: 'Saved foods' }));
     const heart = await foods.findByRole('button', { name: 'Favorite Chicken breast', pressed: true });
-    expect(foods.getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(foods.getByRole('button', { name: 'Longevity score 88 — show breakdown' })).toBeInTheDocument();
     expect(await screen.findByRole('article', { name: 'Oat bowl' })).toBeInTheDocument();
     fireEvent.click(heart);
     await waitFor(() => expect(foods.queryByRole('button')).not.toBeInTheDocument());

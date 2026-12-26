@@ -130,7 +130,7 @@ export function FoodSearch({ onSelect }: { onSelect: (food: Food) => void }) {
           favorite={favorites.isFavorite(food)} pending={favorites.pending.includes(food.id)}
           onFavorite={() => void favorites.toggle(food)} onSelect={() => onSelect(food)} />)}
       </ul>
-      {!!foods?.length && <p className="food-search-footnote">Longevity scores 0–100 · Tap ♡ to save a food to Favorites.</p>}
+      {!!foods?.length && <p className="food-search-footnote">Longevity scores 0–100 · Tap a score for the breakdown · Tap ♡ to save a food to Favorites.</p>}
     </div>
   );
 }

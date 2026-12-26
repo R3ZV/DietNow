@@ -72,7 +72,7 @@ describe('Recipe card (US-16, issue #79)', () => {
     render(<RecipeCard id={2} recipe={scored} saved={false} />);
 
     const card = within(screen.getByRole('article', { name: recipe.name }));
-    expect(card.getByLabelText('Longevity score 82')).toHaveTextContent('82');
+    expect(card.getByRole('button', { name: 'Longevity score 82 — show breakdown' })).toHaveTextContent('82');
     expect(card.getByText('fiber from broccoli')).not.toHaveClass('bad');
     expect(card.getByText('refined carbs from white rice')).toHaveClass('bad');
     expect(card.getByText('Fits what you have left: 910 kcal · P 79 g · F 35 g · C 110 g')).toBeInTheDocument();

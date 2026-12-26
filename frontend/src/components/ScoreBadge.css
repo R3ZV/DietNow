@@ -11,4 +11,8 @@
 .score-badge.good { background: var(--accent-soft); color: var(--accent); }
 .score-badge.mid { background: rgba(232, 177, 63, 0.15); color: var(--fat); }
 .score-badge.bad { background: rgba(229, 72, 77, 0.16); color: var(--danger); }
-button.score-badge { border: 0; cursor: pointer; font: inherit; font-weight: 800; }
+/* .app-main outranks its generic button style; the height keeps the badge easy to tap. */
+button.score-badge, .app-main button.score-badge {
+  min-height: 36px; padding: 0.25rem 0.4rem; border: 0; border-radius: 10px;
+  font: inherit; font-weight: 800; font-size: 0.9rem; cursor: pointer;
+}

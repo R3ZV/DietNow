@@ -342,13 +342,13 @@ describe('longevity scores of logged meals (US-22)', () => {
   it('shows the meal score and the score of each food', async () => {
     const day = summary('2026-11-16');
     mockFetch(200, { ...day, meals: day.meals.map((meal, i) => i > 0 ? { ...meal, longevityScore: null } : {
-      ...meal, longevityScore: 82, entries: [{ ...meal.entries[0], longevityScore: 86 }],
+      ...meal, longevityScore: 82, entries: [{ ...meal.entries[0], foodId: 3, longevityScore: 86 }],
     }) });
     renderPage('/tracker', <TrackerPage />);
 
     const breakfast = within(await screen.findByRole('region', { name: 'Breakfast' }));
-    expect(breakfast.getByLabelText('Longevity score 82')).toBeInTheDocument();
-    expect(within(breakfast.getByRole('listitem')).getByLabelText('Longevity score 86')).toBeInTheDocument();
+    expect(breakfast.getByRole('button', { name: 'Longevity score 82 — show breakdown' })).toBeInTheDocument();
+    expect(within(breakfast.getByRole('listitem')).getByRole('button', { name: 'Longevity score 86 — show breakdown' })).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Lunch' })).queryByLabelText(/Longevity score/)).not.toBeInTheDocument();
   });
 });

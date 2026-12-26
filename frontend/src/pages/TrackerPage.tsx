@@ -6,14 +6,15 @@ import {
   addMealEntry,
   deleteMealEntry,
   getDailySummary,
+  scoredPortions,
   type DailySummary,
   type MealType,
   type NewMealEntry,
 } from '../api/tracker';
 import { DailyDashboard } from '../components/DailyDashboard';
 import { FoodSearch } from '../components/FoodSearch';
+import { FoodScoreBadge, MealScoreBadge } from '../components/LongevityInsight';
 import { PortionForm } from '../components/PortionForm';
-import { ScoreBadge } from '../components/ScoreBadge';
 import { useAuth } from '../auth/context';
 import { WeightProgress } from '../components/WeightProgress';
 import { WeightSheet } from '../components/WeightSheet';
@@ -145,13 +146,13 @@ export function TrackerPage({ addOnly = false }: { addOnly?: boolean }) {
             {summary.meals.map((meal) => (
               <section key={meal.mealType} aria-label={mealLabels[meal.mealType]} className="card">
                 <h2>{mealLabels[meal.mealType]}</h2>
-                {meal.longevityScore != null && <ScoreBadge score={meal.longevityScore} />}
+                {meal.longevityScore != null && <MealScoreBadge name={mealLabels[meal.mealType]} score={meal.longevityScore} items={scoredPortions(meal.entries)} />}
                 <p>{Math.round(meal.subtotal.caloriesKcal)} kcal</p>
                 <ul>
                   {meal.entries.map((entry) => (
                     <li key={entry.id}>
                       {`${entry.foodName}, ${entry.portionGrams} g, ${Math.round(entry.nutrition.caloriesKcal)} kcal`}{' '}
-                      {entry.longevityScore != null && <ScoreBadge score={entry.longevityScore} />}{' '}
+                      {entry.foodId != null && entry.longevityScore != null && <FoodScoreBadge foodId={entry.foodId} name={entry.foodName} score={entry.longevityScore} />}{' '}
                       <button
                         type="button"
                         aria-label={`Delete ${entry.foodName}`}

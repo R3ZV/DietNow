@@ -31,7 +31,7 @@ type Result struct {
 	Components []Component
 	Tags       []Tag
 	Note       string
-	Comparison *Comparison // nil when estimated
+	Comparison *Comparison // set by ScoreFood
 }
 
 const estimateNote = "Estimated from this food's nutrients — it isn't on our curated longevity list yet."
@@ -111,15 +111,13 @@ func Estimate(f models.Food) Result {
 func ScoreFood(f models.Food) Result {
 	e, ok := Match(f)
 	if !ok {
-		return Estimate(f)
+		r := Estimate(f)
+		r.Comparison = comparisonWith(benchmarkKey(f, r.Tier))
+		return r
 	}
 	score := e.Score()
-	r := Result{
+	return Result{
 		Score: score, Tier: TierOf(score), Source: SourceCurated, Key: e.Key,
-		Components: e.Components, Tags: e.Tags, Note: e.Note,
+		Components: e.Components, Tags: e.Tags, Note: e.Note, Comparison: comparisonWith(e.CompareTo),
 	}
-	if cmp, ok := Lookup(e.CompareTo); ok {
-		r.Comparison = &Comparison{Key: cmp.Key, Name: cmp.Name, Score: cmp.Score(), Tier: TierOf(cmp.Score())}
-	}
-	return r
 }

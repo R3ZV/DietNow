@@ -156,7 +156,8 @@ weeks.
 
 **Longevity food scores** (`backend/internal/foodscore`): every food gets a
 0–100 longevity score with a breakdown whose points add up to the score, reason
-tags, a science note and, for curated foods, a comparison food. A curated list
+tags, a science note and a comparison food (for estimated foods, the benchmark
+of their USDA category, or a food from the other end of the scale). A curated list
 of 42 foods lives in Go (`catalog.go`) and is matched by USDA FDC id, or, for
 global foods without one, by normalized name alias; private foods are never
 curated. Any other food gets a deterministic estimate from its per-100 g
@@ -169,6 +170,11 @@ drowning out a small, potent one such as olive oil. Endpoints (authenticated):
 `GET /api/foods/{id}/score` (full breakdown), `GET /api/food-scores?ids=…`
 (compact, up to 100 ids, for badges) and `POST /api/meal-scores` (1–30 items of
 `{foodId, grams}`, returning each item's share and contribution).
+Every score badge in the frontend (food search, Today, Tracker, Favorites, recipe
+cards) opens an insight modal: `FoodScoreBadge` shows a food's breakdown, and
+`MealScoreBadge` shows how many points each food adds to a meal or recipe
+(`frontend/src/components/LongevityInsight.tsx`). A barcode sheet can reuse
+`FoodScoreBadge` once scanning exists.
 
 **Longevity recipes** (`backend/internal/recipes`, US-22): the server, never the
 language model, computes every number on a recipe card. `Assess` adds

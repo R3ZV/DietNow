@@ -1,5 +1,5 @@
 import type { Food } from '../api/foods';
-import { ScoreBadge } from './ScoreBadge';
+import { FoodScoreBadge } from './LongevityInsight';
 import './FoodSearch.css';
 
 const amount = new Intl.NumberFormat('en', { maximumFractionDigits: 1 });
@@ -28,7 +28,7 @@ export function FoodResultRow({ food, favorite, pending, onFavorite, onSelect }:
       {details}
     </button> : <div className="food-result-main">{details}</div>}
     <div className="food-result-actions">
-      {food.longevityScore != null && <ScoreBadge score={food.longevityScore} />}
+      {food.longevityScore != null && <FoodScoreBadge foodId={food.id} name={food.name} score={food.longevityScore} />}
       <button type="button" className="food-favorite" aria-label={`Favorite ${food.name}`}
         title={favorite ? 'Remove from Favorites' : 'Save to Favorites'}
         aria-pressed={favorite} disabled={pending} onClick={onFavorite}>

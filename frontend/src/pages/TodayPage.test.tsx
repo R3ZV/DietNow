@@ -165,6 +165,6 @@ it('shows each logged meal with its longevity score (US-22)', async () => {
 
   const meals = within(await screen.findByRole('region', { name: 'Meals' }));
   const lunch = meals.getByText('Lunch').closest<HTMLElement>('.meal-row')!;
-  expect(within(lunch).getByLabelText('Longevity score 82')).toBeInTheDocument();
+  expect(within(lunch).getByRole('button', { name: 'Longevity score 82 — show breakdown' })).toBeInTheDocument();
   expect(meals.getAllByLabelText(/Longevity score/)).toHaveLength(1);
 });

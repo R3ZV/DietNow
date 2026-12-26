@@ -3,7 +3,7 @@ import { errorMessage } from '../api/client';
 import { logRecipe, setRecipeSaved, type GapClosure, type Recipe } from '../api/coach';
 import { formatAmount } from '../api/healthspan';
 import type { NutritionTotals } from '../api/tracker';
-import { ScoreBadge } from './ScoreBadge';
+import { MealScoreBadge } from './LongevityInsight';
 import './RecipeCard.css';
 
 interface RecipeCardProps {
@@ -84,7 +84,7 @@ export function RecipeCard({ id, recipe, saved: savedAtFirst }: RecipeCardProps)
     <article className="recipe-card" aria-label={recipe.name}>
       <div className="recipe-head">
         <b>{recipe.name}</b>
-        {recipe.longevityScore != null && <ScoreBadge score={recipe.longevityScore} />}
+        {recipe.longevityScore != null && <MealScoreBadge name={recipe.name} score={recipe.longevityScore} items={recipe.ingredients} />}
       </div>
       <small>
         {macros(total)} · {steps.length} {steps.length === 1 ? 'step' : 'steps'}, {recipe.minutes} min

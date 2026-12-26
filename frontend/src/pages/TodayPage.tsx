@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { ApiError, errorMessage } from '../api/client';
-import { getDailySummary, type DailySummary, type MealType } from '../api/tracker';
+import { getDailySummary, scoredPortions, type DailySummary, type MealType } from '../api/tracker';
 import { useAuth } from '../auth/context';
 import { HealthSpanMetrics } from '../components/HealthSpanMetrics';
+import { MealScoreBadge } from '../components/LongevityInsight';
 import { MacroDials } from '../components/MacroDials';
-import { ScoreBadge } from '../components/ScoreBadge';
 import { WeeklyCalories } from '../components/WeeklyCalories';
 import { WeightProgress } from '../components/WeightProgress';
 import { WeightSheet } from '../components/WeightSheet';
@@ -128,7 +128,7 @@ export function TodayPage() {
                 <span>{meal.entries.map((entry) => entry.foodName).join(', ') || 'Nothing logged'}</span>
               </div>
               <div className="meal-side">
-                {meal.longevityScore != null && <ScoreBadge score={meal.longevityScore} />}
+                {meal.longevityScore != null && <MealScoreBadge name={mealLabels[meal.mealType]} score={meal.longevityScore} items={scoredPortions(meal.entries)} />}
                 <span className="kcal">{kcal(meal.subtotal.caloriesKcal)}</span>
               </div>
             </div>

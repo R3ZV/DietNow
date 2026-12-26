@@ -114,8 +114,11 @@ func TestFoodScorePrivateFoodIsEstimated(t *testing.T) {
 
 	res, body := c.do("GET", fmt.Sprintf("/api/foods/%d/score", f.ID), nil)
 	expectStatus(t, res, http.StatusOK, body)
-	if body["source"] != "estimated" || body["comparison"] != nil {
+	if body["source"] != "estimated" {
 		t.Errorf("body = %v", body)
+	}
+	if cmp, _ := body["comparison"].(map[string]any); cmp["key"] != "potato-chips-fried" {
+		t.Errorf("comparison = %v", body["comparison"])
 	}
 	if _, has := body["key"]; has {
 		t.Errorf("estimated score has a key: %v", body)

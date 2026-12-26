@@ -5,6 +5,8 @@ export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack';
 
 export interface MealEntry {
   id: number;
+  /** Absent when the food is gone. */
+  foodId?: number;
   foodName: string;
   portionGrams: number;
   nutrition: { caloriesKcal: number };
@@ -37,6 +39,11 @@ export interface DailySummary {
     longevityScore?: number | null;
   }[];
 }
+
+/** The portions behind a meal's score: those whose food still exists. */
+export const scoredPortions = (entries: MealEntry[]) =>
+  entries.flatMap(({ foodId, longevityScore, portionGrams }) =>
+    foodId != null && longevityScore != null ? [{ foodId, grams: portionGrams }] : []);
 
 export interface NewMealEntry {
   /** YYYY-MM-DD */

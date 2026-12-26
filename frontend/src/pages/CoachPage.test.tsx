@@ -308,7 +308,7 @@ describe('recipes for my gaps (US-22)', () => {
     await screen.findByText(/Ask about meals/);
     fireEvent.click(gapChip());
 
-    expect(within(await screen.findByRole('article', { name: 'Salmon bowl' })).getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(within(await screen.findByRole('article', { name: 'Salmon bowl' })).getByLabelText('Longevity score 88 — show breakdown')).toBeInTheDocument();
     expect(screen.getByRole('article', { name: 'Berry oats' })).toBeInTheDocument();
     expect(screen.getAllByText('Suggest recipes for my gaps.')).toHaveLength(1);
     expect(screen.queryByRole('status', { name: 'Coach is typing' })).not.toBeInTheDocument();
