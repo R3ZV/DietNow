@@ -17,3 +17,11 @@ func TestSystemPromptFridgeRules(t *testing.T) {
 		}
 	}
 }
+
+func TestSystemPromptGapRules(t *testing.T) {
+	for _, rule := range []string{"longevity gaps", "never invent a score"} {
+		if !strings.Contains(SystemPrompt, rule) {
+			t.Errorf("SystemPrompt is missing %q", rule)
+		}
+	}
+}

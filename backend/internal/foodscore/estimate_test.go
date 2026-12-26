@@ -138,7 +138,7 @@ func TestScoreFood_CuratedVsEstimated(t *testing.T) {
 
 	private := ScoreFood(models.Food{Name: "Extra virgin olive oil", OwnerUserID: owner(3),
 		Nutrition: models.Macros{CaloriesKcal: 884, FatG: 100}})
-	if private.Source != SourceEstimated || private.Comparison != nil {
+	if private.Source != SourceEstimated || private.Key != "" {
 		t.Errorf("private = %+v", private)
 	}
 	checkSum(t, private)

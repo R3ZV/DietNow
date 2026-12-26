@@ -1,6 +1,15 @@
 /* Coach recipe card (mock section 6), ported from design/mockups styles.css. */
 .recipe-card { margin-top: 0.6rem; padding: 0.85rem; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); white-space: normal; }
-.recipe-card b { font-size: 0.95rem; }
+.recipe-head { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+.recipe-head b { font-size: 0.95rem; }
+.recipe-card .recipe-tags { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.6rem; }
+.recipe-card .tag { padding: 0.15rem 0.55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 0.72rem; font-weight: 600; }
+.recipe-card .tag.bad { background: rgba(229, 72, 77, 0.16); color: var(--danger); }
+.recipe-card .recipe-note { margin: 0 0 0.5rem; color: var(--muted); font-size: 0.78rem; }
+.recipe-card .verdicts { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.4rem; }
+.verdict { display: grid; grid-template-columns: auto 1fr auto; column-gap: 0.6rem; align-items: center; padding: 0.55rem 0.8rem; border-radius: 12px; background: var(--accent-soft); font-size: 0.85rem; }
+.verdict .pts { color: var(--accent); font-weight: 800; white-space: nowrap; }
+.recipe-card .verdict small { grid-column: 2 / -1; margin: 0; }
 .recipe-card small { display: block; color: var(--muted); font-size: 0.78rem; margin: 0.3rem 0 0.5rem; }
 .recipe-card .recipe-onhand { margin: 0 0 0.5rem; color: var(--accent); font-size: 0.8rem; }
 .recipe-card details { font-size: 0.85rem; }

@@ -43,6 +43,7 @@
 }
 .meal-row .what b { display: block; }
 .meal-row .what span { color: var(--muted); font-size: 0.8rem; }
+.meal-side { display: flex; align-items: center; gap: 0.6rem; }
 .meal-row .kcal { white-space: nowrap; font-weight: 700; align-self: center; }
 
 .section-head { display: flex; justify-content: space-between; align-items: center; margin: 1.5rem 0 0.75rem; }

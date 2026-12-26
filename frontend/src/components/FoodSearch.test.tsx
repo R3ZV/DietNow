@@ -63,7 +63,7 @@ describe('food favorites and search presentation', () => {
     render(<FoodSearch onSelect={onSelect} />);
     search('Chicken');
     const heart = await screen.findByRole('button', { name: `Favorite ${chicken.name}`, pressed: false });
-    expect(screen.getByLabelText('Longevity score 88')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Longevity score 88 — show breakdown' })).toBeInTheDocument();
 
     fireEvent.click(heart);
     await waitFor(() => expect(heart).toHaveAttribute('aria-pressed', 'true'));

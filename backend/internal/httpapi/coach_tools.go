@@ -15,8 +15,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/dietnow/backend/internal/coach"
+	"github.com/dietnow/backend/internal/foodscore"
+	"github.com/dietnow/backend/internal/longevity"
 	"github.com/dietnow/backend/internal/models"
 	"github.com/dietnow/backend/internal/nutrition"
+	"github.com/dietnow/backend/internal/recipes"
 	"github.com/dietnow/backend/internal/repository"
 )
 
@@ -58,11 +61,15 @@ type coachTurn struct {
 	// question is the user's latest message, trimmed: a fridge recipe's
 	// onHand foods must be in it (US-17).
 	question string
-	// Today's calorie target and what is left of it; a zero target (no
-	// profile yet) turns the size check off.
-	kcalTarget, kcalLeft float64
-	found                map[uint]models.Food
-	recipe               *models.Recipe
+	// Today's calorie target and what is left of the day; without a profile
+	// (zero and nil) the size checks are off.
+	kcalTarget float64
+	remaining  *Totals
+	// What the user ate today, for the gaps a card closes; nil when nothing
+	// is logged.
+	intake longevity.Intake
+	found  map[uint]models.Food
+	recipe *models.Recipe
 	// onStep shows each tool call in the chat while the answer streams.
 	onStep func(step)
 }
@@ -283,6 +290,7 @@ func (t *coachTurn) showRecipe(args string) string {
 
 	recipe := models.Recipe{Name: name, MealType: in.MealType, Minutes: in.Minutes, Steps: in.Steps}
 	var total Totals
+	var items []recipes.Item
 	listed := map[uint]bool{}
 	for _, item := range in.Ingredients {
 		if listed[item.FoodID] {
@@ -298,6 +306,7 @@ func (t *coachTurn) showRecipe(args string) string {
 		}
 		recipe.Ingredients = append(recipe.Ingredients, models.RecipeIngredient{FoodID: food.ID, Name: food.Name, Grams: item.Grams})
 		total.add(nutrition.Scale(food.Nutrition, item.Grams))
+		items = append(items, recipes.Item{Food: food, Grams: item.Grams})
 	}
 	recipe.Total = models.NutritionSnapshot(total.rounded())
 	if len(in.OnHand) > 0 {
@@ -305,10 +314,11 @@ func (t *coachTurn) showRecipe(args string) string {
 			return msg
 		}
 	}
-	if limit := t.kcalLimit(recipe.MealType); limit > 0 && recipe.Total.CaloriesKcal > limit {
-		return fmt.Sprintf("Error: this recipe is %.0f kcal; keep a %s under %.0f kcal (its usual size, and what is left today).",
-			recipe.Total.CaloriesKcal, recipe.MealType, limit)
+	if msg := t.checkBudget(&recipe, items); msg != "" {
+		return msg
 	}
+	// The score, the tags and the gaps closed are ours, never the model's (US-22).
+	recipes.Assess(&recipe, items, t.intake)
 	t.recipe = &recipe
 	// The model writes its text after this, so it quotes our numbers, not its
 	// own guess. Told "reply in the language of the user's message" here, it
@@ -317,8 +327,62 @@ func (t *coachTurn) showRecipe(args string) string {
 	if len(recipe.OnHand) > 0 {
 		uses = fmt.Sprintf("It uses the user's %s; if they listed other foods, name in a few words the ones left out. ", strings.Join(recipe.OnHand, ", "))
 	}
-	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. The card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein. %sReply in %s.",
-		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, uses, language)
+	return fmt.Sprintf("Shown: %s, %.0f kcal, protein %.0f g, carbs %.0f g, fat %.0f g. %sThe card lists the ingredients and steps, so do not list them: say in one or two sentences why it fits, with its kcal and protein. %sReply in %s.",
+		name, recipe.Total.CaloriesKcal, recipe.Total.ProteinG, recipe.Total.CarbsG, recipe.Total.FatG, verdictNote(recipe), uses, language)
+}
+
+// verdictNote gives the model the score and the gaps closed, as on the card.
+func verdictNote(r models.Recipe) string {
+	note := ""
+	if r.LongevityScore != nil {
+		note = fmt.Sprintf("Longevity score %d/100. ", *r.LongevityScore)
+	}
+	if len(r.Closes) > 0 {
+		note += "Longevity gaps it helps close: " + closesText(r.Closes) + ". "
+	}
+	return note
+}
+
+// checkBudget holds a card to what is left today: its calories, and each macro
+// that still has something left. Targets already used up cannot be met by any
+// meal, so the card says so instead (US-22).
+func (t *coachTurn) checkBudget(recipe *models.Recipe, items []recipes.Item) string {
+	// Some USDA foods, oils among them, list no energy: count it from their
+	// macros here, or a card could hide hundreds of calories.
+	energy := 0.0
+	for _, it := range items {
+		energy += foodscore.PortionEnergyKcal(it.Food, it.Grams)
+	}
+	kcal := max(recipe.Total.CaloriesKcal, nutrition.Round(energy, 1))
+	if limit := t.kcalLimit(recipe.MealType); limit > 0 && kcal > limit {
+		return fmt.Sprintf("Error: this recipe is %.0f kcal; keep a %s under %.0f kcal (its usual size, and what is left today).",
+			kcal, recipe.MealType, limit)
+	}
+	if t.remaining == nil {
+		return ""
+	}
+	budget := models.RecipeBudget{Remaining: models.Macros(*t.remaining), Over: []string{}}
+	if t.remaining.CaloriesKcal <= 0 {
+		budget.Over = append(budget.Over, "calories")
+	}
+	for _, m := range []struct {
+		name       string
+		used, left float64
+	}{
+		{"protein", recipe.Total.ProteinG, t.remaining.ProteinG},
+		{"carbs", recipe.Total.CarbsG, t.remaining.CarbsG},
+		{"fat", recipe.Total.FatG, t.remaining.FatG},
+	} {
+		switch {
+		case m.left <= 0:
+			budget.Over = append(budget.Over, m.name)
+		case m.used > m.left:
+			return fmt.Sprintf("Error: this recipe has %.0f g %s, but only %.0f g %s is left today; use less of the foods that bring it.",
+				m.used, m.name, m.left, m.name)
+		}
+	}
+	recipe.Budget = &budget
+	return ""
 }
 
 // amountWords lead an amount the card's "Uses what you have" need not repeat.
@@ -395,22 +459,28 @@ const (
 )
 
 // kcalLimit is the most a card for meal may hold, or 0 without targets: 30%
-// over the meal's usual size, and 10% over what is left today (round grams
-// rarely land exactly on a number). The model often sized dinner to all that
-// was left, half the day on an empty one.
+// over the meal's usual size, and never more than what is left today (US-22).
+// The model often sized dinner to all that was left, half the day on an empty
+// one. Once nothing is left, only the usual size counts.
 func (t *coachTurn) kcalLimit(meal models.MealType) float64 {
 	if t.kcalTarget <= 0 {
 		return 0
 	}
+	limit := usualKcal(t.kcalTarget, meal)
+	if t.remaining != nil && t.remaining.CaloriesKcal > 0 {
+		limit = min(limit, t.remaining.CaloriesKcal)
+	}
+	return limit
+}
+
+// usualKcal is the most a meal of this type usually holds: 30% over its share
+// of the daily target.
+func usualKcal(target float64, meal models.MealType) float64 {
 	share := mainMealShare
 	if meal == models.MealSnack {
 		share = snackShare
 	}
-	limit := t.kcalTarget * share * 1.3
-	if t.kcalLeft > 0 {
-		limit = min(limit, t.kcalLeft*1.1)
-	}
-	return limit
+	return target * share * 1.3
 }
 
 // recipeNote sums up a stored recipe card in one line for the model, so a

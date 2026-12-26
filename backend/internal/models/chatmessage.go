@@ -40,6 +40,40 @@ type Recipe struct {
 	// OnHand (US-17) is the user's own foods the recipe uses, in their words,
 	// in the model's order; empty for an ordinary recipe.
 	OnHand []string `json:"onHand,omitempty"`
+
+	// US-22, computed by package recipes; missing on cards stored before it.
+	// LongevityScore is the meal score of the ingredients, the number their
+	// logged meal shows.
+	LongevityScore *int        `json:"longevityScore,omitempty"`
+	Tags           []RecipeTag `json:"tags,omitempty"`
+	// Closes and Budget describe the day the recipe was suggested on.
+	Closes []GapClosure  `json:"closes,omitempty"`
+	Budget *RecipeBudget `json:"budget,omitempty"`
+}
+
+// RecipeTag says why a recipe scores what it does, e.g. "fiber from broccoli".
+type RecipeTag struct {
+	Label string `json:"label"`
+	Kind  string `json:"kind"` // "positive" or "negative"
+}
+
+// GapClosure is how one recipe helps one nutrient the day was low in.
+type GapClosure struct {
+	Key           string   `json:"key"`
+	Label         string   `json:"label"`
+	Unit          string   `json:"unit"`
+	Amount        float64  `json:"amount"` // what the recipe adds, in Unit
+	BeforePercent float64  `json:"beforePercent"`
+	AfterPercent  float64  `json:"afterPercent"` // both of the daily target
+	Foods         []string `json:"foods"`        // where most of it comes from
+}
+
+// RecipeBudget is what was left of the day's targets for the recipe.
+type RecipeBudget struct {
+	Remaining Macros `json:"remaining"`
+	// Over names the targets already used up before the recipe: calories,
+	// protein, carbs or fat. Empty when the recipe fits them all.
+	Over []string `json:"over"`
 }
 
 // RecipeIngredient is a portion of one catalog food.

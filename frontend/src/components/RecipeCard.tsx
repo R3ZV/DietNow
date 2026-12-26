@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { errorMessage } from '../api/client';
-import { logRecipe, setRecipeSaved, type Recipe } from '../api/coach';
+import { logRecipe, setRecipeSaved, type GapClosure, type Recipe } from '../api/coach';
+import { formatAmount } from '../api/healthspan';
+import type { NutritionTotals } from '../api/tracker';
+import { MealScoreBadge } from './LongevityInsight';
 import './RecipeCard.css';
 
 interface RecipeCardProps {
@@ -10,18 +13,47 @@ interface RecipeCardProps {
   saved: boolean;
 }
 
+/** Verdicts shown in full; the other gaps a recipe helps are named in one line. */
+const MAX_VERDICTS = 3;
+
+const macros = (n: NutritionTotals) =>
+  `${Math.round(n.caloriesKcal)} kcal · P ${Math.round(n.proteinG)} g · F ${Math.round(n.fatG)} g · C ${Math.round(n.carbsG)} g`;
+
+/** How a recipe closes the day's gaps, as the mock's green verdict cards. */
+function Verdicts({ closes }: { closes: GapClosure[] }) {
+  const others = closes.slice(MAX_VERDICTS);
+  return (
+    <>
+      <ul className="verdicts" aria-label="How it closes your gaps">
+        {closes.slice(0, MAX_VERDICTS).map((gap) => (
+          <li key={gap.key} className="verdict">
+            <span aria-hidden="true">🌿</span>
+            <b>{gap.label}</b>
+            <span className="pts">+{formatAmount(gap.amount, gap.unit)} {gap.unit}</span>
+            <small>
+              {' '}from {gap.foods.join(' and ')}: {gap.beforePercent}% → {gap.afterPercent}% of your daily target
+            </small>
+          </li>
+        ))}
+      </ul>
+      {others.length > 0 && <div className="recipe-note">Also helps with {others.map((gap) => gap.label).join(', ')}.</div>}
+    </>
+  );
+}
+
 /**
  * A recipe from the Coach (US-16, mock section 6): its totals at a glance, the
  * ingredients and steps one tap away, and "Add to today" and "Save". Shown in
  * the chat and in Favorites. A fridge recipe (US-17) also names the user's foods
- * it uses and marks the pantry staples it adds.
+ * it uses and marks the pantry staples it adds. The longevity score, its reasons,
+ * the budget and the gaps it closes come from the server (US-22).
  */
 export function RecipeCard({ id, recipe, saved: savedAtFirst }: RecipeCardProps) {
   const [added, setAdded] = useState<'no' | 'adding' | 'yes'>('no');
   const [saved, setSaved] = useState(savedAtFirst);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { total, steps } = recipe;
+  const { total, steps, budget } = recipe;
 
   async function add() {
     setAdded('adding');
@@ -50,12 +82,23 @@ export function RecipeCard({ id, recipe, saved: savedAtFirst }: RecipeCardProps)
 
   return (
     <article className="recipe-card" aria-label={recipe.name}>
-      <b>{recipe.name}</b>
+      <div className="recipe-head">
+        <b>{recipe.name}</b>
+        {recipe.longevityScore != null && <MealScoreBadge name={recipe.name} score={recipe.longevityScore} items={recipe.ingredients} />}
+      </div>
       <small>
-        {Math.round(total.caloriesKcal)} kcal · P {Math.round(total.proteinG)} g · F {Math.round(total.fatG)} g ·
-        C {Math.round(total.carbsG)} g · {steps.length} {steps.length === 1 ? 'step' : 'steps'}, {recipe.minutes} min
+        {macros(total)} · {steps.length} {steps.length === 1 ? 'step' : 'steps'}, {recipe.minutes} min
       </small>
       {recipe.onHand?.length ? <p className="recipe-onhand">Uses what you have: {recipe.onHand.join(', ')}</p> : null}
+      {recipe.tags?.length ? (
+        <div className="recipe-tags">
+          {recipe.tags.map(({ label, kind }) => <span key={label} className={kind === 'negative' ? 'tag bad' : 'tag'}>{label}</span>)}
+        </div>
+      ) : null}
+      {recipe.closes?.length ? <Verdicts closes={recipe.closes} /> : null}
+      {budget && (budget.over.length === 0
+        ? <div className="recipe-note">Fits what you have left: {macros(budget.remaining)}</div>
+        : <div className="recipe-note">Today's {budget.over.join(' and ')} target was already used up.</div>)}
       <details>
         <summary>Ingredients and steps</summary>
         <ul>

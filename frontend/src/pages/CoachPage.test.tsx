@@ -291,3 +291,53 @@ describe('coach gap analysis prompt (US-21)', () => {
     expect(screen.getByText(/Great job/)).toBeInTheDocument();
   });
 });
+
+describe('recipes for my gaps (US-22)', () => {
+  const gapChip = () => screen.getByRole('button', { name: '🌿 Recipes for my gaps' });
+  const answer = {
+    messages: [
+      { id: 10, role: 'user', content: 'Suggest recipes for my gaps.', createdAt: '' },
+      { id: 11, role: 'assistant', content: 'You have 910 kcal left.', recipe: { ...recipe, name: 'Salmon bowl', longevityScore: 88 }, savedAt: null, createdAt: '' },
+      { id: 12, role: 'assistant', content: 'Berries close Polyphenols.', recipe: { ...recipe, name: 'Berry oats', longevityScore: 91 }, savedAt: null, createdAt: '' },
+    ],
+  };
+
+  it('shows the suggested cards in the chat, each with its score', async () => {
+    const fetchMock = mockCoach([], () => json(201, answer));
+    renderPage('/chat', <CoachPage />);
+    await screen.findByText(/Ask about meals/);
+    fireEvent.click(gapChip());
+
+    expect(within(await screen.findByRole('article', { name: 'Salmon bowl' })).getByLabelText('Longevity score 88 — show breakdown')).toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'Berry oats' })).toBeInTheDocument();
+    expect(screen.getAllByText('Suggest recipes for my gaps.')).toHaveLength(1);
+    expect(screen.queryByRole('status', { name: 'Coach is typing' })).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.filter(([url, init]) => url === '/api/coach/gap-recipes' && init?.method === 'POST')).toHaveLength(1);
+  });
+
+  it('says what to do first when nothing is logged', async () => {
+    mockCoach([], () => json(409, { error: { code: 'nothing_logged', message: 'log a meal first' } }));
+    renderPage('/chat', <CoachPage />);
+    await screen.findByText(/Ask about meals/);
+    fireEvent.click(gapChip());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('log a meal first');
+    expect(screen.queryByText('Suggest recipes for my gaps.')).not.toBeInTheDocument();
+  });
+
+  it('keeps the gap analysis above the recipes asked for after it', async () => {
+    const report = refinedCarbsDay();
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/api/auth/me') return json(401, { error: { code: 'unauthorized' } });
+      if (url === '/api/healthspan') return json(200, report);
+      return init?.method === 'POST' ? json(201, answer) : json(200, { messages: [] });
+    }));
+    renderPage('/chat', <CoachPage />);
+    await screen.findByText(/Ask about meals/);
+    ask();
+    const analysis = await screen.findByText(/Health-span compliance today/);
+    fireEvent.click(gapChip());
+    const card = await screen.findByRole('article', { name: 'Salmon bowl' });
+    expect(analysis.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

@@ -14,6 +14,25 @@ export interface Recipe {
   total: NutritionTotals;
   /** A fridge recipe (US-17): the user's own foods it uses, in their words. */
   onHand?: string[];
+  // US-22, all computed by the server; missing on cards stored before it.
+  /** The meal score of the ingredients: the number the logged meal shows. */
+  longevityScore?: number;
+  tags?: { label: string; kind: 'positive' | 'negative' }[];
+  /** The gaps of the day it was suggested on, and how far it closes each. */
+  closes?: GapClosure[];
+  /** What was left that day; `over` names the targets already used up. */
+  budget?: { remaining: NutritionTotals; over: string[] };
+}
+
+export interface GapClosure {
+  key: string;
+  label: string;
+  unit: string;
+  amount: number;
+  /** Percent of the daily target, without and with the recipe. */
+  beforePercent: number;
+  afterPercent: number;
+  foods: string[];
 }
 
 /** One tool call of an answer, as the server reports it while the answer streams. */
@@ -37,6 +56,9 @@ export interface ChatMessage {
 }
 
 export const getCoachMessages = () => apiFetch<{ messages: ChatMessage[] }>('/coach/messages');
+
+/** Recipes that close today's longevity gaps (US-22): the stored question and answers, one card each. */
+export const getGapRecipes = () => apiFetch<{ messages: ChatMessage[] }>('/coach/gap-recipes', { method: 'POST' });
 
 /** New chat: the conversation leaves the chat and the Coach's memory; Favorites keep their recipes. */
 export const clearCoachMessages = () => apiFetch('/coach/messages', { method: 'DELETE' });

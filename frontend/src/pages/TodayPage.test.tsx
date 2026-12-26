@@ -157,3 +157,14 @@ describe('today screen (issue #58)', () => {
     expect(await screen.findByTestId('current-path')).toHaveTextContent('/login');
   });
 });
+
+it('shows each logged meal with its longevity score (US-22)', async () => {
+  const day = summary('2026-11-16');
+  mockFetch(200, { ...day, meals: day.meals.map((m, i) => ({ ...m, longevityScore: i === 1 ? 82 : null })) });
+  renderPage('/', <TodayPage />);
+
+  const meals = within(await screen.findByRole('region', { name: 'Meals' }));
+  const lunch = meals.getByText('Lunch').closest<HTMLElement>('.meal-row')!;
+  expect(within(lunch).getByRole('button', { name: 'Longevity score 82 — show breakdown' })).toBeInTheDocument();
+  expect(meals.getAllByLabelText(/Longevity score/)).toHaveLength(1);
+});

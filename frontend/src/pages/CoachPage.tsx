@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { askCoach, clearCoachMessages, getCoachMessages, type ChatMessage, type Step } from '../api/coach';
+import { askCoach, clearCoachMessages, getCoachMessages, getGapRecipes, type ChatMessage, type Step } from '../api/coach';
 import { ApiError, errorMessage } from '../api/client';
 import { FridgePrompt } from '../components/FridgePrompt';
 import { amountOf, getHealthspan, type HealthMetric, type Healthspan } from '../api/healthspan';
@@ -8,8 +8,11 @@ import { RecipeCard } from '../components/RecipeCard';
 import { ToolSteps } from '../components/ToolSteps';
 import './CoachPage.css';
 
+/** What the chat shows: a message, or an answer that is a gap analysis (US-21, never stored). */
+type Bubble = ChatMessage & { gap?: Healthspan };
+
 /** A message not saved yet: the question just sent, or the answer streaming in. */
-const unsaved = (role: ChatMessage['role'], content: string): ChatMessage => ({ id: 0, role, content, createdAt: '' });
+const unsaved = (role: ChatMessage['role'], content: string): Bubble => ({ id: 0, role, content, createdAt: '' });
 
 /**
  * The quick prompts under the chat (mock section 6): label shown, prompt sent.
@@ -22,6 +25,9 @@ const quickPrompts = [
 
 /** The health-span prompt (US-21): not a chat question, it reads today's gap analysis. */
 const GAP_PROMPT = '📊 What am I missing?';
+
+/** The recipe prompt (US-22): curated recipes that close today's gaps, picked by the server. */
+const GAP_RECIPES_PROMPT = '🌿 Recipes for my gaps';
 
 /** Same limit as the backend (coach.MaxMessageChars). */
 const MAX_CHARS = 1000;
@@ -89,16 +95,16 @@ export function GapAnalysis({ report }: { report: Healthspan }) {
  * the tab; answers appear word by word while the model writes them, after the
  * tool calls it makes (shown live, then folded), and a suggested recipe comes
  * as a card to log or save (US-16). The 📊 prompt shows the health-span gap
- * analysis of today's logged foods (US-21).
+ * analysis of today's logged foods (US-21), and the 🌿 prompt recipes that close
+ * those gaps (US-22).
  */
 export function CoachPage() {
   const navigate = useNavigate();
-  const [bubbles, setBubbles] = useState<ChatMessage[]>([]);
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
   const [draft, setDraft] = useState('');
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fridgeOpen, setFridgeOpen] = useState(false);
-  const [gap, setGap] = useState<Healthspan | null>(null);
   const [gapPending, setGapPending] = useState(false);
   const end = useRef<HTMLDivElement>(null);
 
@@ -122,17 +128,17 @@ export function CoachPage() {
   // return nothing or a cleanup function.
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [bubbles, gap]);
+  }, [bubbles]);
 
   async function send(question: string) {
     const text = question.trim();
-    if (!text || pending) return;
+    if (!text || pending || gapPending) return;
     setPending(true);
     setError(null);
     setDraft('');
     setBubbles((all) => [...all, unsaved('user', text), unsaved('assistant', '')]);
     // The answer streaming in is always the last bubble.
-    const updateLast = (change: (last: ChatMessage) => ChatMessage) =>
+    const updateLast = (change: (last: Bubble) => Bubble) =>
       setBubbles((all) => [...all.slice(0, -1), change(all[all.length - 1])]);
     try {
       const answer = await askCoach(text, {
@@ -154,14 +160,15 @@ export function CoachPage() {
     }
   }
 
-  /** The 📊 prompt: posts the question in the chat and answers with today's gap analysis (US-21). */
-  async function askMissing() {
+  /** Posts a gap prompt in the chat; `load` returns the bubbles that replace it. */
+  async function askGaps(question: string, load: () => Promise<Bubble[]>) {
     if (pending || gapPending) return;
     setGapPending(true);
     setError(null);
-    setBubbles((all) => [...all, unsaved('user', 'What am I missing?')]);
+    setBubbles((all) => [...all, unsaved('user', question)]);
     try {
-      setGap(await getHealthspan());
+      const answer = await load();
+      setBubbles((all) => [...all.slice(0, -1), ...answer]);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         navigate('/login', { replace: true });
@@ -174,11 +181,19 @@ export function CoachPage() {
     }
   }
 
+  /** The 📊 prompt: today's gap analysis (US-21). */
+  const askMissing = () => askGaps('What am I missing?', async () => {
+    const gap = await getHealthspan();
+    return [unsaved('user', 'What am I missing?'), { ...unsaved('assistant', ''), gap }];
+  });
+
+  /** The 🌿 prompt: recipes for today's gaps, stored by the server like any answer (US-22). */
+  const askGapRecipes = () => askGaps('Suggest recipes for my gaps.', async () => (await getGapRecipes()).messages);
+
   async function newChat() {
     try {
       await clearCoachMessages();
       setBubbles([]);
-      setGap(null);
       setError(null);
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) navigate('/login', { replace: true });
@@ -196,7 +211,7 @@ export function CoachPage() {
       <header className="coach-head">
         <h1>Coach</h1>
         {bubbles.length > 0
-          ? <button type="button" disabled={pending} onClick={() => void newChat()}>New chat</button>
+          ? <button type="button" disabled={pending || gapPending} onClick={() => void newChat()}>New chat</button>
           : <span className="muted">AI nutrition assistant</span>}
       </header>
 
@@ -211,17 +226,13 @@ export function CoachPage() {
               {bubble.steps && <ToolSteps steps={bubble.steps} live={bubble.id === 0} />}
               {bubble.content
                 ? <p>{withoutBold(bubble.content)}</p>
-                : bubble.id === 0 && !bubble.steps?.some((s) => !s.done) && (
+                : bubble.id === 0 && !bubble.gap && !bubble.steps?.some((s) => !s.done) && (
                   <span className="typing" role="status" aria-label="Coach is typing"><i /><i /><i /></span>
                 )}
               {bubble.recipe && <RecipeCard id={bubble.id} recipe={bubble.recipe} saved={Boolean(bubble.savedAt)} />}
+              {bubble.gap && <GapAnalysis report={bubble.gap} />}
             </div>
           ))}
-        {gap && (
-          <div className="msg ai">
-            <GapAnalysis report={gap} />
-          </div>
-        )}
         <div ref={end} />
       </div>
 
@@ -243,7 +254,7 @@ export function CoachPage() {
           <button
             key={label}
             type="button"
-            disabled={pending}
+            disabled={pending || gapPending}
             onClick={() => (prompt ? void send(prompt) : setFridgeOpen((open) => !open))}
           >
             {label}
@@ -251,6 +262,9 @@ export function CoachPage() {
         ))}
         <button type="button" disabled={pending || gapPending} onClick={() => void askMissing()}>
           {GAP_PROMPT}
+        </button>
+        <button type="button" disabled={pending || gapPending} onClick={() => void askGapRecipes()}>
+          {GAP_RECIPES_PROMPT}
         </button>
       </div>
 
@@ -262,7 +276,7 @@ export function CoachPage() {
           maxLength={MAX_CHARS}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="submit" aria-label="Send" disabled={pending}>↑</button>
+        <button type="submit" aria-label="Send" disabled={pending || gapPending}>↑</button>
       </form>
     </section>
   );

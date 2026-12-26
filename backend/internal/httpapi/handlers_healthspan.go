@@ -54,7 +54,7 @@ func (s *server) healthspan(w http.ResponseWriter, r *http.Request) {
 	for _, e := range entries {
 		portion := longevity.Portion{Grams: e.PortionGrams}
 		if e.Food != nil {
-			portion.Per100g = e.Food.Micros
+			portion = longevity.PortionOf(*e.Food, e.PortionGrams)
 		}
 		byDay[e.ConsumedOn] = append(byDay[e.ConsumedOn], portion)
 	}

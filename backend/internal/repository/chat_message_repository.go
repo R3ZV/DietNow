@@ -53,12 +53,20 @@ func (r *ChatMessageRepository) CountQuestionsSince(ctx context.Context, userID 
 // SaveExchange stores a question and its answer (with its recipe card, if
 // any) in one INSERT: both or neither. It returns the stored answer.
 func (r *ChatMessageRepository) SaveExchange(ctx context.Context, userID uint, question, reply string, recipe datatypes.JSON) (models.ChatMessage, error) {
-	msgs := []models.ChatMessage{
-		{UserID: userID, Role: "user", Content: question},
-		{UserID: userID, Role: "assistant", Content: reply, Recipe: recipe},
+	msgs, err := r.SaveAnswers(ctx, userID, question, []models.ChatMessage{{Content: reply, Recipe: recipe}})
+	return msgs[1], err
+}
+
+// SaveAnswers stores a question and all its answers in one INSERT, and
+// returns the stored messages, the question first. Only the Content and
+// Recipe of an answer are used.
+func (r *ChatMessageRepository) SaveAnswers(ctx context.Context, userID uint, question string, answers []models.ChatMessage) ([]models.ChatMessage, error) {
+	msgs := []models.ChatMessage{{UserID: userID, Role: "user", Content: question}}
+	for _, a := range answers {
+		msgs = append(msgs, models.ChatMessage{UserID: userID, Role: "assistant", Content: a.Content, Recipe: a.Recipe})
 	}
 	err := r.db.WithContext(ctx).Create(&msgs).Error
-	return msgs[1], err
+	return msgs, err
 }
 
 // WithRecipe returns one of the user's answers that carries a recipe card.

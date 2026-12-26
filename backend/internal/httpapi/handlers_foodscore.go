@@ -208,13 +208,11 @@ func (s *server) mealScore(w http.ResponseWriter, r *http.Request) {
 			foodNotFound(w)
 			return
 		}
-		res := foodscore.ScoreFood(food)
-		kcal := foodscore.PortionEnergyKcal(food, it.Grams)
-		total += kcal
-		items[i] = foodscore.MealItem{Score: res.Score, EnergyKcal: kcal, Grams: it.Grams}
+		items[i] = foodscore.ItemOf(food, it.Grams)
+		total += items[i].EnergyKcal
 		out.Items[i] = mealScoreItem{
-			FoodID: food.ID, Name: food.Name, Grams: it.Grams, Kcal: nutrition.Round(kcal, 1),
-			Score: res.Score, Tier: res.Tier,
+			FoodID: food.ID, Name: food.Name, Grams: it.Grams, Kcal: nutrition.Round(items[i].EnergyKcal, 1),
+			Score: items[i].Score, Tier: foodscore.TierOf(items[i].Score),
 		}
 	}
 	meal, err := foodscore.MealScore(items)

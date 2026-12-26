@@ -39,7 +39,7 @@ type Nutrient struct {
 	Blurb    string
 	Research string
 	Foods    []string
-	amount   func(models.Micros) float64
+	amount   func(Portion) float64
 }
 
 var Catalog = []Nutrient{
@@ -48,64 +48,74 @@ var Catalog = []Nutrient{
 		Blurb:    "Gut health, satiety",
 		Research: "Eating 25–29 g of fiber a day is linked to 15–30% lower all-cause and cardiovascular mortality (Reynolds et al., Lancet 2019).",
 		Foods:    []string{"lentils", "oats", "raspberries", "chia seeds"},
-		amount:   func(m models.Micros) float64 { return m.FiberG },
+		amount:   func(p Portion) float64 { return p.Per100g.FiberG },
 	},
 	{
 		Key: "omega3", Label: "Omega-3", Unit: "g", Target: 1.6, Kind: KindTarget,
 		Blurb:    "EPA + DHA + ALA",
 		Research: "A higher omega-3 index is associated with lower all-cause mortality (Harris et al., Nature Communications 2021).",
 		Foods:    []string{"salmon", "sardines", "walnuts", "ground flaxseed"},
-		amount:   func(m models.Micros) float64 { return m.Omega3G },
+		amount:   func(p Portion) float64 { return p.Per100g.Omega3G },
 	},
 	{
 		Key: "vitaminD", Label: "Vitamin D", Unit: "IU", Target: 600, Kind: KindTarget,
 		Blurb:    "Bone & immune health",
 		Research: "Low vitamin D status is associated with higher all-cause mortality (Gaksch et al., PLoS One 2017).",
 		Foods:    []string{"salmon", "sardines", "eggs", "fortified milk"},
-		amount:   func(m models.Micros) float64 { return m.VitaminDUG * 40 },
+		amount:   func(p Portion) float64 { return p.Per100g.VitaminDUG * 40 },
 	},
 	{
 		Key: "magnesium", Label: "Magnesium", Unit: "mg", Target: 400, Kind: KindTarget,
 		Blurb:    "Most adults run low",
 		Research: "Each extra 100 mg of magnesium a day is linked to lower risk of stroke, heart failure and diabetes (Fang et al., BMC Medicine 2016).",
 		Foods:    []string{"pumpkin seeds", "almonds", "spinach", "black beans"},
-		amount:   func(m models.Micros) float64 { return m.MagnesiumMG },
+		amount:   func(p Portion) float64 { return p.Per100g.MagnesiumMG },
 	},
 	{
 		Key: "potassium", Label: "Potassium", Unit: "mg", Target: 3400, Kind: KindTarget,
 		Blurb:    "Blood pressure",
 		Research: "Higher potassium intake lowers blood pressure and stroke risk (Aburto et al., BMJ 2013).",
 		Foods:    []string{"potatoes", "white beans", "bananas", "spinach"},
-		amount:   func(m models.Micros) float64 { return m.PotassiumMG },
+		amount:   func(p Portion) float64 { return p.Per100g.PotassiumMG },
 	},
 	{
 		Key: "vitaminC", Label: "Vitamin C", Unit: "mg", Target: 90, Kind: KindTarget,
 		Blurb:    "Antioxidant",
 		Research: "Higher vitamin C intake is associated with lower cardiovascular and all-cause mortality (Aune et al., AJCN 2018).",
 		Foods:    []string{"bell peppers", "kiwi", "oranges", "broccoli"},
-		amount:   func(m models.Micros) float64 { return m.VitaminCMG },
+		amount:   func(p Portion) float64 { return p.Per100g.VitaminCMG },
 	},
 	{
 		Key: "vitaminK", Label: "Vitamin K", Unit: "µg", Target: 120, Kind: KindTarget,
 		Blurb:    "Heart & bone health",
 		Research: "Higher vitamin K1 intake is linked to lower atherosclerotic cardiovascular disease risk (Bellinge et al., JAHA 2021).",
 		Foods:    []string{"kale", "spinach", "broccoli", "Brussels sprouts"},
-		amount:   func(m models.Micros) float64 { return m.VitaminKUG },
+		amount:   func(p Portion) float64 { return p.Per100g.VitaminKUG },
+	},
+	{
+		// Target: the intake above which mortality was lowest in the InCHIANTI cohort.
+		Key: "polyphenols", Label: "Polyphenols", Unit: "mg", Target: 650, Kind: KindTarget,
+		Blurb:    "Berries, EVOO, greens",
+		Research: "Older adults eating more than 650 mg of polyphenols a day had about 30% lower all-cause mortality than those under 500 mg (Zamora-Ros et al., Journal of Nutrition 2013).",
+		Foods:    []string{"blueberries", "strawberries", "broccoli", "extra virgin olive oil"},
+		amount:   func(p Portion) float64 { return p.PolyphenolsMG },
 	},
 	{
 		Key: "sodium", Label: "Sodium", Unit: "mg", Target: 2300, Kind: KindLimit,
 		Blurb:    "Keep under the daily limit",
 		Research: "Cutting sodium lowers blood pressure and cardiovascular events (He et al., BMJ 2013).",
 		Foods:    []string{"fresh instead of processed foods", "herbs instead of salt"},
-		amount:   func(m models.Micros) float64 { return m.SodiumMG },
+		amount:   func(p Portion) float64 { return p.Per100g.SodiumMG },
 	},
 }
 
 var DefaultDashboard = []string{"fiber", "omega3", "vitaminD", "magnesium"}
 
+// Portion is an amount of one food; both nutrient fields are per 100 g.
 type Portion struct {
-	Per100g models.Micros
-	Grams   float64
+	Per100g       models.Micros
+	PolyphenolsMG float64
+	Grams         float64
 }
 
 type Intake map[string]float64
@@ -118,7 +128,7 @@ func Sum(portions []Portion) Intake {
 	for _, p := range portions {
 		k := p.Grams / 100
 		for _, n := range Catalog {
-			out[n.Key] += n.amount(p.Per100g) * k
+			out[n.Key] += n.amount(p) * k
 		}
 	}
 	return out
